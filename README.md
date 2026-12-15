@@ -22,7 +22,7 @@ nejde o potvrdenie stavu v Play Console.
 
 | Parameter | Hodnota v kóde |
 | --- | --- |
-| `applicationId` | `sk.bizagent.bleskovafaktura` |
+| `applicationId` | `com.vorkei.bleskovafaktura` |
 | Android namespace | `com.example` |
 | `versionName` / `versionCode` | `1.1` / `2` |
 | `minSdk` / `targetSdk` / `compileSdk` | `24` / `36` / `36.1` |
