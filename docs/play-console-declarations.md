@@ -1,6 +1,7 @@
 # Google Play: pracovný návrh deklarácií
 
-Technická revízia 18. 11. 2026 pre `sk.bizagent.bleskovafaktura`, verziu **1.1 / 2**.
+Technická revízia 18. 11. 2026 pre `com.vorkei.bleskovafaktura` (primárny balík;
+legacy `sk.bizagent.bleskovafaktura` je už len porovnávací build), verziu **1.1 / 2**.
 Tento dokument nie je vyplnený formulár ani potvrdenie vydania. Vychádza z kódu;
 vlastník musí potvrdiť reálne nasadenie, prevádzkové údaje a aktuálne položky Play
 Console. [Stav projektu a blokéry](project-status.md) sú aktuálny stav overenia.
