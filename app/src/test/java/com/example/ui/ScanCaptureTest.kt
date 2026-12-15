@@ -69,6 +69,7 @@ class ScanCaptureTest {
             }
         })
         compose.onNodeWithTag("fab_instant_camera_capture").performClick()
+        compose.onNodeWithTag("fab_instant_camera_capture").performClick()
         compose.onNodeWithTag("camera_permission_rationale").assertIsDisplayed()
         compose.onNodeWithTag("scan_gallery_button").assertIsEnabled()
         compose.runOnIdle {
@@ -90,7 +91,10 @@ class ScanCaptureTest {
                 dispatchResult(code, false)
             }
         })
-        repeat(2) { compose.onNodeWithTag("fab_instant_camera_capture").performClick() }
+        repeat(2) {
+            compose.onNodeWithTag("fab_instant_camera_capture").performClick()
+            compose.onNodeWithTag("fab_instant_camera_capture").performClick()
+        }
         compose.runOnIdle {
             assertEquals(2, captures)
             assertTrue(vm.scanState.value is ScanUiState.Idle)

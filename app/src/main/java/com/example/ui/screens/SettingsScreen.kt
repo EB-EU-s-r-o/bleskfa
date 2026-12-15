@@ -67,7 +67,8 @@ import com.example.ui.InvoiceViewModel
 fun SettingsScreen(
     viewModel: InvoiceViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToPricing: () -> Unit
+    onNavigateToPricing: () -> Unit,
+    onNavigateToScan: () -> Unit = {}
 ) {
     BackHandler { onNavigateBack() }
 
@@ -105,6 +106,14 @@ fun SettingsScreen(
             .fillMaxSize()
             .testTag("settings_screen"),
         containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            CameraScanFab(
+                onCapture = {
+                    viewModel.shouldAutoLaunchCamera = true
+                    onNavigateToScan()
+                }
+            )
+        },
         topBar = {
             TopAppBar(
                 title = { Text("Nastavenia účtu", fontWeight = FontWeight.Bold) },
@@ -352,7 +361,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Blesková Faktúra (sk.bizagent.bleskovafaktura)\nKontakt: $supportEmail\n\n" +
+                        "Blesková Faktúra (com.vorkei.bleskovafaktura)\nKontakt: $supportEmail\n\n" +
                             "1. Spracúvané údaje: Google identifikátor účtu (UID, e-mail, meno), účtovné doklady (dodávateľ, IČO/DIČ, dátumy, sumy, DPH) a snímky dokladov.\n\n" +
                             "2. Účel a bezpečnosť: Autentifikácia cez Google/Firebase Auth, cloudová synchronizácia vo Firestore (prístup prísne izolovaný na váš UID), jednorazová AI extrakcia cez Firebase AI Logic (chránené cez App Check / Play Integrity) a overenie nákupov Google Play Billing.\n\n" +
                             "3. Lokálne OCR: Rozpoznávanie fotografie prebieha v zariadení. ML Kit môže odosielať diagnostické a prevádzkové metriky. Ukladanie a synchronizácia dokladu závisia od typu účtu.\n\nLokálne údaje: PDF exporty sa čistia pri ďalšom exporte a odhlásení. Archivované fotografie zostávajú v súkromnom úložisku aplikácie; odhlásenie nezaručuje ich vymazanie.\n\n" +

@@ -80,12 +80,14 @@ fun MainAppNavigation(viewModel: InvoiceViewModel = viewModel()) {
             )
             AppScreen.PRICING -> PricingScreen(
                 viewModel = viewModel,
-                onNavigateBack = { currentScreen = AppScreen.DASHBOARD }
+                onNavigateBack = { currentScreen = AppScreen.DASHBOARD },
+                onNavigateToScan = { currentScreen = AppScreen.SCAN }
             )
             AppScreen.SETTINGS -> SettingsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { currentScreen = AppScreen.DASHBOARD },
-                onNavigateToPricing = { currentScreen = AppScreen.PRICING }
+                onNavigateToPricing = { currentScreen = AppScreen.PRICING },
+                onNavigateToScan = { currentScreen = AppScreen.SCAN }
             )
         }
     }

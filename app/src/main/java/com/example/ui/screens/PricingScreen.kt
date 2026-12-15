@@ -67,7 +67,8 @@ import com.example.ui.InvoiceViewModel
 @Composable
 fun PricingScreen(
     viewModel: InvoiceViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToScan: () -> Unit = {}
 ) {
     BackHandler { onNavigateBack() }
 
@@ -86,6 +87,14 @@ fun PricingScreen(
             .fillMaxSize()
             .testTag("pricing_screen"),
         containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            CameraScanFab(
+                onCapture = {
+                    viewModel.shouldAutoLaunchCamera = true
+                    onNavigateToScan()
+                }
+            )
+        },
         topBar = {
             TopAppBar(
                 title = { Text("Predplatné a Kredity", fontWeight = FontWeight.Bold) },

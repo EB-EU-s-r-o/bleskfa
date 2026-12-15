@@ -241,29 +241,13 @@ fun DashboardScreen(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
+            CameraScanFab(
+                testTag = "fab_scan_invoice",
+                onCapture = {
                     viewModel.shouldAutoLaunchCamera = true
                     onNavigateToScan()
-                },
-                modifier = Modifier
-                    .padding(8.dp)
-                    .testTag("fab_scan_invoice"),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(20.dp),
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FlashOn,
-                    contentDescription = "Skenovať"
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Bleskový Sken",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            }
+                }
+            )
         }
     ) { innerPadding ->
         BoxWithConstraints(
