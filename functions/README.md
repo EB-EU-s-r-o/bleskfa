@@ -41,7 +41,7 @@ presných verzií. Výstup `functions/lib/` ani `node_modules/` sa necommitujú.
 adaptéry Play API, Firestore a exporty funkcií. Používa sa
 `@googleapis/androidpublisher`, nie celý balík všetkých Google API.
 
-Verifikátor akceptuje iba `sk.bizagent.bleskovafaktura` a tento katalóg:
+Verifikátor akceptuje iba `com.vorkei.bleskovafaktura` a tento katalóg:
 
 | Produkt | Typ | Nárok po overení |
 | --- | --- | --- |

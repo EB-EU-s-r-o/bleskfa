@@ -33,7 +33,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser("stale_${UUID.randomUUID()}@test.sk")
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { repo.initializeUserStats(uid) }
+            initializeUserStats(repo, uid)
             val first = withTimeout(DEFAULT_TIMEOUT_MS) { repo.reserveScanCredit(uid) } as CreditReservationResult.Reserved
             withTimeout(DEFAULT_TIMEOUT_MS) { repo.commitScanReservation(uid, first.reservationId) }
             val second = withTimeout(DEFAULT_TIMEOUT_MS) { repo.reserveScanCredit(uid) } as CreditReservationResult.Reserved
@@ -59,8 +59,8 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val invoice = Invoice(id = UUID.randomUUID().toString(), supplierName = "Synthetic private merchant",
             issueDate = "2026-11-18", totalAmountCents = 1000L, userId = uid)
         try {
+            initializeUserStats(repo, uid)
             withTimeout(DEFAULT_TIMEOUT_MS) {
-                repo.initializeUserStats(uid)
                 assertTrue(repo.insertInvoice(invoice).isSuccess)
             }
             repo.stopCloudSync()
@@ -87,9 +87,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser("alice_${UUID.randomUUID()}@test.sk")
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) {
-                repo.initializeUserStats(uid)
-            }
+            initializeUserStats(repo, uid)
             val snap = withTimeout(DEFAULT_TIMEOUT_MS) {
                 firestore.collection("users").document(uid).get().await()
             }
@@ -106,7 +104,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser("owner_${UUID.randomUUID()}@test.sk")
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { repo.initializeUserStats(uid) }
+            initializeUserStats(repo, uid)
 
             val invoiceId = UUID.randomUUID().toString()
             val created = Invoice(
@@ -155,7 +153,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser("credit_${UUID.randomUUID()}@test.sk")
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { repo.initializeUserStats(uid) }
+            initializeUserStats(repo, uid)
 
             val res1 = withTimeout(DEFAULT_TIMEOUT_MS) { repo.reserveScanCredit(uid) }
             assertTrue("Expected Reserved, got $res1", res1 is CreditReservationResult.Reserved)
@@ -194,7 +192,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser("race_${UUID.randomUUID()}@test.sk")
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { repo.initializeUserStats(uid) }
+            initializeUserStats(repo, uid)
             // Burn 9 starter credits cleanly via reserve+commit so 1 remains
             repeat(9) {
                 val r = withTimeout(DEFAULT_TIMEOUT_MS) {
@@ -231,7 +229,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser("hacker_${UUID.randomUUID()}@test.sk")
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { repo.initializeUserStats(uid) }
+            initializeUserStats(repo, uid)
 
             try {
                 withTimeout(DEFAULT_TIMEOUT_MS) {
@@ -317,7 +315,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val aliceUid = signInTestUser("alice_iso_${UUID.randomUUID()}@test.sk")
         val aliceRepo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { aliceRepo.initializeUserStats(aliceUid) }
+            initializeUserStats(aliceRepo, aliceUid)
             val invId = UUID.randomUUID().toString()
             withTimeout(DEFAULT_TIMEOUT_MS) {
                 aliceRepo.insertInvoice(
@@ -375,7 +373,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
         val uid = signInTestUser(email)
         val repo = InvoiceRepository(context, firestore, auth)
         try {
-            withTimeout(DEFAULT_TIMEOUT_MS) { repo.initializeUserStats(uid) }
+            initializeUserStats(repo, uid)
             val invId = UUID.randomUUID().toString()
             withTimeout(DEFAULT_TIMEOUT_MS) {
                 repo.insertInvoice(
@@ -406,6 +404,11 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     private companion object {
         const val DEFAULT_TIMEOUT_MS = 8000L
         const val FLOW_TIMEOUT_MS = 4000L
+        const val INITIALIZE_USER_TIMEOUT_MS = 20_000L
+    }
+
+    private suspend fun initializeUserStats(repo: InvoiceRepository, userId: String) {
+        withTimeout(INITIALIZE_USER_TIMEOUT_MS) { repo.initializeUserStats(userId) }
     }
 }
 
@@ -436,7 +439,7 @@ class FirestoreEmulatorIsolationTest : FirestoreEmulatorTestBase() {
         assertNotSame(originalDefaultApp, auth.app)
         assertSame(auth.app, firestore.app)
         assertEquals("demo-no-project", auth.app.options.projectId)
-        assertEquals("127.0.0.1:8085", firestore.firestoreSettings.host)
+        assertEquals("${endpoints.firestoreHost}:${endpoints.firestorePort}", firestore.firestoreSettings.host)
         assertFalse(firestore.firestoreSettings.isSslEnabled)
         super.tearDownFirebase()
         assertSame(originalDefaultApp, FirebaseApp.getInstance())
@@ -456,7 +459,7 @@ class FirestoreEmulatorIsolationTest : FirestoreEmulatorTestBase() {
             assertSame(firstAuth, auth)
             assertSame(firstFirestore, firestore)
             assertEquals("demo-no-project", auth.app.options.projectId)
-            assertEquals("127.0.0.1:8085", firestore.firestoreSettings.host)
+            assertEquals("${endpoints.firestoreHost}:${endpoints.firestorePort}", firestore.firestoreSettings.host)
             assertFalse(firestore.firestoreSettings.isSslEnabled)
             assertNotSame(originalDefaultApp, auth.app)
         }

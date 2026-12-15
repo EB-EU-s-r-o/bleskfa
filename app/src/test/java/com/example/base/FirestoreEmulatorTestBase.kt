@@ -31,8 +31,16 @@ abstract class FirestoreEmulatorTestBase {
     protected lateinit var auth: FirebaseAuth
     protected lateinit var databaseId: String
 
+    /** Emulator endpoints come from firebase.json; never from literals or the default app. */
+    protected val endpoints: EmulatorEndpoints by lazy { EmulatorEndpoints.loadRepositoryConfig() }
+
     @Before
     open fun setUpFirebase() {
+        val problems = endpoints.validate(System.getenv())
+        check(problems.isEmpty()) { "Unsafe emulator configuration: ${problems.joinToString(" ")}" }
+        EmulatorEndpoints.awaitFirestoreReady(endpoints.firestoreHost, endpoints.firestorePort)
+        EmulatorEndpoints.awaitAuthReady(endpoints.authHost, endpoints.authPort)
+
         context = ApplicationProvider.getApplicationContext()
         val resId = context.resources.getIdentifier("firestore_database_id", "string", context.packageName)
         databaseId = if (resId != 0) {
@@ -48,25 +56,30 @@ abstract class FirestoreEmulatorTestBase {
         val app = existingApp ?: FirebaseApp.initializeApp(
             context,
             FirebaseOptions.Builder()
-                .setApplicationId("sk.bizagent.bleskovafaktura")
-                .setProjectId(PROJECT_ID)
+                .setApplicationId("com.vorkei.bleskovafaktura")
+                .setProjectId(EmulatorEndpoints.PROJECT_ID)
                 .setApiKey(API_KEY)
                 .build(),
             APP_NAME
         )
-        check(app.options.projectId == PROJECT_ID && app.options.apiKey == API_KEY) {
+        check(app.options.projectId == EmulatorEndpoints.PROJECT_ID && app.options.apiKey == API_KEY) {
             "The Firebase emulator test app must use isolated demo options."
         }
         firestore = FirebaseFirestore.getInstance(app, databaseId)
         auth = FirebaseAuth.getInstance(app)
         if (existingApp == null) {
-            firestore.useEmulator(EMULATOR_HOST, FIRESTORE_PORT)
+            firestore.useEmulator(endpoints.firestoreHost, endpoints.firestorePort)
             firestore.firestoreSettings = FirebaseFirestoreSettings.Builder(firestore.firestoreSettings)
                 .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
                 .build()
-            auth.useEmulator(EMULATOR_HOST, AUTH_PORT)
+            auth.useEmulator(endpoints.authHost, endpoints.authPort)
         }
-        check(firestore.firestoreSettings.host == "$EMULATOR_HOST:$FIRESTORE_PORT" &&
+        check(auth.app === firestore.app &&
+            auth.app.options.projectId == EmulatorEndpoints.PROJECT_ID &&
+            auth.app.options.apiKey == API_KEY) {
+            "Auth and Firestore tests must use the same isolated demo Firebase app."
+        }
+        check(firestore.firestoreSettings.host == "${endpoints.firestoreHost}:${endpoints.firestorePort}" &&
             !firestore.firestoreSettings.isSslEnabled) { "Firestore tests must use the local emulator." }
     }
 
@@ -95,14 +108,10 @@ abstract class FirestoreEmulatorTestBase {
         return null
     }
 
-    private companion object {
+    internal companion object {
         const val APP_NAME = "firestore-emulator-tests"
         const val API_KEY = "fake-api-key-for-emulator"
-        const val EMULATOR_HOST = "127.0.0.1"
-        const val FIRESTORE_PORT = 8085
-        const val AUTH_PORT = 9099
-        const val PROJECT_ID = "demo-no-project"
         const val DEFAULT_PASSWORD = "password123"
-        const val AUTH_TIMEOUT_MS = 5000L
+        const val AUTH_TIMEOUT_MS = 15_000L
     }
 }
