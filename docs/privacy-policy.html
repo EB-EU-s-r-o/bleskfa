@@ -36,13 +36,12 @@
 </head>
 <body>
   <h1>Zásady ochrany osobných údajov</h1>
-  <p class="meta">Aplikácia: Blesková Faktúra (<code>sk.bizagent.bleskovafaktura</code>) • Technický návrh: 18. 11. 2026</p>
-  <p><strong>Návrh pred zverejnením:</strong> vydavateľ musí potvrdiť identitu prevádzkovateľa, kontakt, právne základy, pravidlá retencie a vybavovania žiadostí. Tento text opisuje implementáciu; nepotvrdzuje nasadenie služieb ani schválenie právnych údajov.</p>
+  <p class="meta">Aplikácia: Blesková Faktúra (<code>com.vorkei.bleskovafaktura</code>) • Účinnosť od: <strong>17. 12. 2026</strong></p>
 
   <section>
     <h2>1. Prevádzkovateľ a kontakt</h2>
     <p>
-      Prevádzkovateľom mobilnej aplikácie <strong>Blesková Faktúra</strong> je jej vydavateľ.
+      Prevádzkovateľom mobilnej aplikácie <strong>Blesková Faktúra</strong> je <strong>EB-EU s. r. o.</strong>, Kukučínova 22, 974 01 Banská Bystrica, Slovensko, IČO 51226511 (Obchodný register Okresného súdu Banská Bystrica, oddiel Sro, vložka č. 49430/S).
       V otázkach ochrany osobných údajov (GDPR) alebo pri žiadostiach o prístup či výmaz údajov nás kontaktujte na:
       <a href="mailto:support@vorkei.com">support@vorkei.com</a>.
     </p>
@@ -50,49 +49,55 @@
 
   <section>
     <h2>2. Aké údaje aplikácia spracúva</h2>
-    <p>Lokálne OCR spracúva fotografiu v zariadení a neodosiela jej obsah cloudovému AI. ML Kit môže odosielať diagnostické a prevádzkové metriky vrátane údajov o zariadení, aplikácii, identifikátora inštalácie, konfigurácie a výkonnosti SDK. Uložené polia dokladu sa pri cloudovom účte naďalej synchronizujú. Pozri <a href="https://developers.google.com/ml-kit/android-data-disclosure">informácie o dátach ML Kit</a>.</p>
     <ul>
-      <li><strong>Údaje účtu Google (Firebase Authentication):</strong> jedinečný identifikátor účtu (<code>UID</code>), e-mailová adresa, zobrazované meno a URL profilovej fotografie získané pri prihlásení cez Google Credential Manager.</li>
-      <li><strong>Účtovné doklady a faktúry:</strong> názov dodávateľa, IČO, DIČ, dátum vystavenia a splatnosti, suma, DPH, sadzba DPH, mena, kategória, stav úhrady a poznámky.</li>
-      <li><strong>Snímky dokladov:</strong> fotografie nasnímané fotoaparátom (iba po udelení oprávnenia <code>CAMERA</code>) alebo vybrané z galérie cez systémový Android Photo Picker (bez prístupu k celej knižnici médií). Originálne snímky sa archivujú výlučne v súkromnom internom úložisku zariadenia (<code>filesDir/receipts/</code>).</li>
-      <li><strong>Stav kreditov a nákupov:</strong> počet dostupných AI skenov, stav predplatného, ID zakúpeného produktu a kryptografický hash nákupného tokenu sprostredkovaného cez Google Play Billing (aplikácia nikdy nezbiera ani neukladá čísla platobných kariet).</li>
-      <li><strong>Bezpečnostné tokeny integrity zariadenia:</strong> Firebase App Check s poskytovateľom <strong>Google Play Integrity API</strong> v produkčnom vydaní na ochranu AI a backendových rozhraní pred neoprávneným volaním.</li>
+      <li><strong>Údaje účtu Google (Firebase Authentication):</strong> jedinečný identifikátor (<code>UID</code>), e-mailová adresa, zobrazované meno a URL profilovej fotografie získané pri prihlásení cez Google.</li>
+      <li><strong>Účtovné doklady:</strong> dodávateľ, IČO, DIČ, dátumy, sumy, DPH, mena, kategória, stav úhrady a poznámky. Pri cloudovom účte sa ukladajú v Cloud Firestore v priestore <code>users/{uid}</code>, inak lokálne v zariadení.</li>
+      <li><strong>Snímky dokladov:</strong> z fotoaparátu (oprávnenie <code>CAMERA</code>, žiadané až pri skenovaní) alebo z galérie cez systémový Photo Picker bez prístupu k celej knižnici. Originály sa archivujú iba v súkromnom úložisku aplikácie na zariadení.</li>
+      <li><strong>Kredity a nákupy:</strong> počet kreditov, ID zakúpeného balíka kreditov a kryptografický hash nákupného tokenu z Google Play Billing. Aplikácia nikdy nezískava čísla platobných kariet.</li>
+      <li><strong>Ochrana proti zneužitiu štartovacieho bonusu:</strong> jednosmerný hash (SHA-256) identifikátora vášho Google účtu s prvým <code>UID</code>, počtom pridelených kreditov a časom pridelenia (záznam <code>starterGrants</code>).</li>
+      <li><strong>Integrita zariadenia:</strong> token Firebase App Check (Google Play Integrity) na ochranu rozhraní pred neoprávneným volaním.</li>
+      <li><strong>Diagnostika ML Kit:</strong> lokálne OCR spracúva fotografiu v zariadení; ML Kit môže odosielať diagnostické a prevádzkové metriky. Pozri <a href="https://developers.google.com/ml-kit/android-data-disclosure">informácie o dátach ML Kit</a>.</li>
     </ul>
+    <p>Aplikácia neobsahuje reklamy, neprepája vás s reklamnými sieťami a nepoužíva reklamný identifikátor. Aplikácia je určená osobám od 18 rokov a nie je určená deťom.</p>
   </section>
 
   <section>
-    <h2>3. Účel spracúvania a príjemcovia</h2>
+    <h2>3. Účel a príjemcovia (spracovatelia)</h2>
     <ul>
-      <li><strong>Autentifikácia a cloudová synchronizácia:</strong> Firebase Authentication a Cloud Firestore od Google. Kód a pravidlá izolujú údaje v priestore <code>users/{uid}</code>; aktuálne nasadenie a zmluvné údaje spracovateľov musí potvrdiť prevádzkovateľ.</li>
-      <li><strong>Cloudová AI extrakcia údajov z dokladu:</strong> snímka sa odosiela cez TLS prostredníctvom Firebase AI Logic (Gemini) na vyťaženie účtovných polí. Aplikácia ju neukladá do Firestore. Spracúvanie a uchovávanie na strane poskytovateľa závisí od použitej služby a plánu; pred použitím skutočných dokladov treba overiť <a href="https://ai.google.dev/gemini-api/terms">aktuálne podmienky Gemini API</a>. Lokálne uloženie fotografie nie je zárukou jej nespracúvania externou AI službou.</li>
-      <li><strong>Nákupy a predplatné:</strong> klient Google Play Billing a implementovaný backend v regióne <code>europe-west1</code> počítajú s overením <code>purchaseToken</code> cez Google Play Developer API pred pripísaním nároku. Nasadenie a skutočný nákup nie sú týmto textom potvrdené.</li>
-      <li><strong>Export PDF:</strong> súhrnný PDF výkaz vzniká lokálne v zariadení a zdieľa sa iba vtedy, keď používateľ aktívne zvolí export a cieľovú aplikáciu.</li>
+      <li><strong>Google (Firebase Authentication, Cloud Firestore, App Check):</strong> prihlásenie, cloudová synchronizácia dokladov a ochrana rozhraní.</li>
+      <li><strong>Google (Firebase AI Logic, Gemini):</strong> ak zvolíte AI extrakciu, snímka dokladu sa odošle cez TLS na vyťaženie polí a spotrebuje sa 1 kredit. Aplikácia snímku neukladá do Firestore. Spracúvanie na strane Google sa riadi <a href="https://ai.google.dev/gemini-api/terms">podmienkami Gemini API</a>. Lokálne OCR žiadnu snímku do cloudu neposiela. Výsledok AI môže byť nesprávny; údaje skontrolujte pred uložením. Aplikácia nie je účtovné ani daňové poradenstvo.</li>
+      <li><strong>Cloudflare (Workers):</strong> náš backend overuje nákupy a prideľuje štartovací bonus. Prijíma token prihlásenia, token integrity a nákupný token a zapisuje do Firestore; nezískava čísla platobných kariet. Cloudflare môže technicky spracúvať IP adresu a metadáta požiadavky.</li>
+      <li><strong>Google Play (Billing, Developer API):</strong> nákup balíkov kreditov a overenie nákupu.</li>
+      <li><strong>Export PDF:</strong> vzniká lokálne a zdieľa sa iba vtedy, keď si zvolíte cieľovú aplikáciu.</li>
     </ul>
+    <p>Poskytovatelia ako Google a Cloudflare môžu údaje spracúvať aj mimo EÚ; prenosy sa riadia ich zmluvnými mechanizmami (štandardné zmluvné doložky, rámec EÚ a USA pre ochranu údajov).</p>
   </section>
 
   <section>
-    <h2>4. Lokálne ukladanie a zálohovanie zariadenia</h2>
+    <h2>4. Právny základ</h2>
+    <p>Poskytnutie funkcií aplikácie a nákupov (plnenie zmluvy), ochrana pred zneužitím bonusu a účtovné záznamy o nákupoch (oprávnený záujem a zákonná povinnosť). Záznamy o nákupoch uchovávame po dobu, ktorú vyžadujú predpisy o účtovníctve (10 rokov).</p>
+  </section>
+
+  <section>
+    <h2>5. Lokálne ukladanie</h2>
     <p>
-      Lokálna databáza (Room) aj archivované fotografie sú uložené v súkromnom úložisku aplikácie.
-      Automatické zálohovanie systému Android (<code>allowBackup="false"</code>) aj prenos citlivej databázy, preferencií a priečinka <code>receipts</code> sú v manifeste a pravidlách zálohovania zablokované.
-      Odhlásenie čistí databázovú kópiu faktúr, dočasný priečinok kamery a PDF exporty. Archivované fotografie v <code>filesDir/receipts/</code> sa pri odhlásení všetky automaticky nemažú.
+      Databáza (Room) a archivované fotografie sú v súkromnom úložisku aplikácie. Automatické zálohovanie Androidu je vypnuté (<code>allowBackup="false"</code>). Odhlásenie vymaže lokálnu kópiu faktúr, dočasné snímky a PDF exporty; archivované fotografie sa pri odhlásení nemusia zmazať, zmažú sa pri výmaze účtu.
     </p>
   </section>
 
   <section>
-    <h2>5. Retenčné lehoty a vymazanie údajov</h2>
+    <h2>6. Výmaz údajov a retencia</h2>
     <ul>
-      <li><strong>Účet a cloudové doklady (<code>users/{uid}/invoices/*</code>):</strong> výmaz spustíte v aplikácii cez <em>Nastavenia &rarr; Vymazať účet a všetky dáta</em>. Postup maže známe lokálne snímky a záznamy, cloudové doklady a profil, následne Firebase Auth účet. Vyžaduje pripojenie a prípadne nové prihlásenie; pri chybe môže zostať čiastočne dokončený. Kontakt pre žiadosť je na <a href="./account-deletion.html">stránke vymazania účtu</a>; prevádzkovateľ musí pred zverejnením potvrdiť postup a lehoty vybavenia.</li>
-      <li><strong>Dočasné súbory na zariadení:</strong> PDF exporty v <code>cacheDir</code> sa čistia pri ďalšom exporte a odhlásení, bez automatického 24-hodinového časovača. Staré súbory fotoaparátu sa čistia pri ďalšom vytvorení snímky (vek nad 24 hodín), pri odhlásení alebo výmaze účtu.</li>
-      <li><strong>Snímka odoslaná na cloudové AI vyťaženie:</strong> prenáša sa jednorazovo za účelom vyťaženia polí dokladu; aplikácia obrázok neukladá do cloudovej databázy Firestore.</li>
-      <li><strong>Záznamy o overení platieb (<code>billingTokens</code>):</strong> serverová implementácia eviduje technické údaje na idempotenciu a prevenciu zneužitia. Klientsky výmaz účtu ich nemaže a v kóde nie je automatická lehota ich odstránenia. Konkrétnu dobu a právny dôvod uchovania musí prevádzkovateľ stanoviť pred spustením nákupov; tento návrh neustanovuje desaťročnú lehotu.</li>
+      <li><strong>Výmaz účtu:</strong> v aplikácii <em>Nastavenia &rarr; Vymazať účet a všetky dáta</em>. Z bezpečnostných dôvodov musíte byť prihlásení najviac 4 minúty; inak sa nič nevymaže a aplikácia vás vyzve na nové prihlásenie. Výmaz odstráni cloudové doklady, profil, Firebase účet a lokálne snímky. Postup je na <a href="./account-deletion.html">stránke vymazania účtu</a>.</li>
+      <li><strong>Čo po výmaze zostáva:</strong> (1) hash vašej identity Google s prvým <code>UID</code>, počtom kreditov a časom pridelenia (<code>starterGrants</code>), aby po opätovnej registrácii nešlo získať štartovací bonus druhýkrát; neobsahuje e-mail ani meno; (2) záznamy o overení nákupov (<code>billingTokens</code>: hash tokenu, ID balíka, <code>UID</code>, čas) z účtovných dôvodov a na prevenciu dvojitého pripísania. Lehota uchovania záznamov o nákupoch: 10 rokov od nákupu; záznam <code>starterGrants</code> uchovávame, kým je to potrebné na ochranu pred opakovaným získaním bonusu.</li>
+      <li><strong>Snímky odoslané na AI:</strong> aplikácia ich neukladá do cloudu.</li>
     </ul>
   </section>
 
   <section>
-    <h2>6. Vaše práva</h2>
+    <h2>7. Vaše práva</h2>
     <p>
-      Podľa nariadenia GDPR máte právo na prístup k svojim údajom, opravu (priamo v detaile dokladu v aplikácii), výmaz, obmedzenie spracúvania, prenosnosť údajov (export do PDF) a podanie sťažnosti na Úrad na ochranu osobných údajov SR.
+      Podľa GDPR máte právo na prístup, opravu (v detaile dokladu), výmaz, obmedzenie spracúvania, prenosnosť (export do PDF), namietanie a sťažnosť na Úrad na ochranu osobných údajov SR. Žiadosti vybavujeme do <strong>30 dní</strong> od doručenia. Kontakt: <a href="mailto:support@vorkei.com">support@vorkei.com</a>.
     </p>
   </section>
 </body>
