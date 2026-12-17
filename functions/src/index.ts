@@ -14,6 +14,7 @@ import {
   processPlayRtdnNotification,
   verifyAndGrantPlayPurchase,
 } from "./verifier";
+import { StarterStore, claimStarterCredits as claimStarterCreditsInStore, googleSubFromToken } from "./starter";
 
 initializeApp();
 const db = getFirestore(FIRESTORE_DATABASE_ID);
@@ -97,7 +98,8 @@ const firestoreBillingStore: BillingStore = {
           const userRef = db.collection("users").doc(uid);
           const userSnap = await tx.get(userRef);
           if (!userSnap.exists) {
-            const initialCredits = Math.max(0, 10 + creditsDelta);
+            // No starter bonus here: it is granted only by claimStarterCredits.
+            const initialCredits = Math.max(0, creditsDelta);
             tx.set(userRef, {
               userId: uid,
               credits: initialCredits,
@@ -124,7 +126,7 @@ const firestoreBillingStore: BillingStore = {
           if (!userSnap.exists) {
             tx.set(userRef, {
               userId: uid,
-              credits: 10,
+              credits: 0,
               isSubscribed,
               subscriptionExpiryMillis: expiryMillis,
               totalInvoiced: 0,
@@ -215,5 +217,76 @@ export const handlePlayRtdn = onMessagePublished(
     }
     const outcome = await processPlayRtdnNotification(rawJson, playClient, firestoreBillingStore);
     logger.info("Processed Play RTDN message", outcome);
+  }
+);
+
+const firestoreStarterStore: StarterStore = {
+  async runInTransaction(fn) {
+    return db.runTransaction(async (tx) => {
+      const writes: Array<() => void> = [];
+      const result = await fn({
+        async getGrant(identityHash) {
+          const snap = await tx.get(db.collection("starterGrants").doc(identityHash));
+          return snap.exists ? (snap.data() as never) : null;
+        },
+        setGrant(identityHash, record) {
+          writes.push(() =>
+            tx.set(db.collection("starterGrants").doc(identityHash), {
+              ...record,
+              grantedAt: FieldValue.serverTimestamp(),
+            })
+          );
+        },
+        async getUserProfile(uid) {
+          const snap = await tx.get(db.collection("users").doc(uid));
+          if (!snap.exists) return null;
+          return { credits: Number(snap.get("credits") ?? 0), pending: snap.get("starterClaimPending") === true };
+        },
+        settleClaim(uid, credits) {
+          writes.push(() =>
+            tx.update(db.collection("users").doc(uid), {
+              credits,
+              starterClaimPending: FieldValue.delete(),
+              updatedAt: FieldValue.serverTimestamp(),
+            })
+          );
+        },
+      });
+      writes.forEach((w) => w());
+      return result;
+    });
+  },
+};
+
+/**
+ * Grants the one-time starter bonus once per Google account (hashed `sub` from the
+ * verified ID token), so deleting the account and signing in again gives no new bonus.
+ */
+export const claimStarterCredits = onCall(
+  {
+    region: "europe-west1",
+    enforceAppCheck: true,
+    consumeAppCheckToken: false,
+    minInstances: 0,
+    maxInstances: 1,
+    memory: "256MiB",
+    cpu: "gcf_gen1",
+    concurrency: 1,
+    timeoutSeconds: 30,
+  },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw new HttpsError("unauthenticated", "Authentication required.");
+    }
+    try {
+      return await claimStarterCreditsInStore({ uid, googleSub: googleSubFromToken(request.auth?.token) }, firestoreStarterStore);
+    } catch (err) {
+      logger.error("claimStarterCredits unexpected failure", {
+        uid,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw new HttpsError("internal", "Starter credits could not be claimed.");
+    }
   }
 );

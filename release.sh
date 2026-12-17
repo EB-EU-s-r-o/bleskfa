@@ -40,7 +40,13 @@ usage() {
     'local: backend + android' \
     'release-artifacts: build and verify signed release bundle/APK; requires release-check prerequisites' \
     'aab: signing preflight + local checks + signed artifacts and the complete 16 KB release gate' \
-    'Cloud deployment is disabled under the existing 0 EUR decision.'
+    '' \
+    'Release pipeline modes:' \
+    '--audit: read-only audit (check + application ID, Worker and backend URL consistency)' \
+    '--test: backend + Cloudflare Worker + Firestore rules (emulator) + Android tests and lint' \
+    '--build: signed AAB/APK + verification + SHA-256 + build/release-report.md; requires BLESK_BACKEND_BASE_URL' \
+    '--deploy-functions: production Firebase Functions deploy; requires a TTY, CONFIRM_PROJECT and a typed confirmation' \
+    'Cloud deployment is never part of a default mode.'
 }
 
 firebase_cli() {
@@ -266,7 +272,13 @@ build_release_artifacts() {
   select_java
   export ANDROID_HOME="${ANDROID_HOME:-$ROOT/../android-sdk}"
   export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$ROOT/../gradle-cache}"
-  ./gradlew :app:lintRelease :app:bundleRelease :app:assembleRelease --no-daemon --console=plain
+  local -a backend_args=()
+  if [[ -n "${BLESK_BACKEND_BASE_URL:-}" ]]; then
+    backend_args=("-Pblesk.backendBaseUrl=$BLESK_BACKEND_BASE_URL")
+  else
+    printf '%s\n' 'WARNING: BLESK_BACKEND_BASE_URL is unset; the release calls Firebase callable functions in europe-west1.' >&2
+  fi
+  ./gradlew :app:lintRelease :app:bundleRelease :app:assembleRelease "${backend_args[@]}" --no-daemon --console=plain
   local bundle="$ROOT/app/build/outputs/bundle/release/app-release.aab"
   local apk="$ROOT/app/build/outputs/apk/release/app-release.apk"
   [[ -s "$bundle" ]] || fail 'Release AAB was not created.'
@@ -288,13 +300,125 @@ aab() {
   build_release_artifacts
 }
 
+readonly APPLICATION_ID="com.vorkei.bleskovafaktura"
+readonly LEGACY_APPLICATION_ID="sk.bizagent.bleskovafaktura"
+readonly FUNCTIONS_REGION="europe-west1"
+readonly FUNCTION_TARGETS="functions:verifyPlayPurchase,functions:handlePlayRtdn,functions:claimStarterCredits"
+readonly REPORT_PATH="$ROOT/build/release-report.md"
+
+step() { printf '\n==> %s\n' "$*"; }
+
+pipeline_audit() {
+  step 'Application ID, Worker and backend URL consistency'
+  node - "$APPLICATION_ID" "$LEGACY_APPLICATION_ID" "$PROJECT_ID" "$DB_ID" <<'NODE'
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const [appId, legacyId, projectId, db] = process.argv.slice(2);
+const read = p => fs.readFileSync(p, 'utf8');
+const gradle = read('app/build.gradle.kts');
+assert.ok(!gradle.includes(legacyId), `Legacy application ID ${legacyId} must not appear in app/build.gradle.kts`);
+assert.ok(read('functions/src/verifier.ts').includes(`"${appId}"`), 'Backend verifier must expect the release application ID');
+const versionCode = gradle.match(/versionCode\s*=\s*(\d+)/)?.[1];
+const versionName = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
+const targetSdk = Number(gradle.match(/targetSdk\s*=\s*(\d+)/)?.[1]);
+assert.ok(versionCode && versionName, 'versionCode and versionName are required');
+assert.ok(targetSdk >= 35, `targetSdk ${targetSdk} is below the Google Play minimum 35`);
+const worker = read('cloudflare-worker/wrangler.jsonc');
+assert.ok(worker.includes(`"FIREBASE_PROJECT_ID": "${projectId}"`), 'Worker FIREBASE_PROJECT_ID mismatch');
+assert.ok(worker.includes(`"FIRESTORE_DATABASE_ID": "${db}"`), 'Worker FIRESTORE_DATABASE_ID mismatch');
+console.log(`PASS: applicationId=${appId} versionCode=${versionCode} versionName=${versionName} targetSdk=${targetSdk}`);
+console.log(`PASS: legacy ${legacyId} absent from Gradle; backend verifier and Worker target the same project and database`);
+NODE
+  if [[ -n "${BLESK_BACKEND_BASE_URL:-}" ]]; then
+    [[ "$BLESK_BACKEND_BASE_URL" == https://* ]] || fail 'BLESK_BACKEND_BASE_URL must be an https:// URL.'
+    printf 'PASS: release backend URL configured: %s\n' "$BLESK_BACKEND_BASE_URL"
+  else
+    printf '%s\n' 'NOT VERIFIED: BLESK_BACKEND_BASE_URL is unset; a release would call undeployed Firebase Functions.'
+  fi
+  printf '%s\n' 'NOT VERIFIED: Play Console, App Check registration and production rules are not queried by this audit.'
+}
+
+worker_tests() {
+  step 'Cloudflare Worker typecheck and unit tests'
+  pnpm --dir cloudflare-worker install --frozen-lockfile --ignore-workspace
+  (cd cloudflare-worker && npx tsc --noEmit && node --test test/jwt.test.ts)
+}
+
+pipeline_test() {
+  backend
+  worker_tests
+  step 'Firestore rules + Worker integration tests (emulator, demo project)'
+  select_java
+  firebase_cli emulators:exec --only firestore,auth --project demo-no-project --config "$ROOT/firebase.json" \
+    'pnpm --dir functions test:rules && cd cloudflare-worker && node --test --test-concurrency=1 --test-timeout=60000 test/worker.emulator.test.ts'
+  step 'Android unit tests and lint (emulators)'
+  android
+}
+
+write_report() {
+  local bundle="$1" status="$2" bundle_sha256 signer_sha256
+  need sha256sum
+  bundle_sha256="$(sha256sum "$bundle" | awk '{print $1}')"
+  signer_sha256="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$bundle" |
+    awk '/SHA256:/ {print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+  mkdir -p "$(dirname "$REPORT_PATH")"
+  {
+    printf '# Release report\n\n'
+    printf '| Field | Value |\n|---|---|\n'
+    printf '| Date (UTC) | %s |\n' "$(date -u +%FT%TZ)"
+    printf '| Git commit | %s%s |\n' "$(git rev-parse --short HEAD)" "$([[ -n "$(git status --porcelain)" ]] && echo ' (dirty working tree)')"
+    printf '| Firebase project | %s |\n' "$PROJECT_ID"
+    printf '| Application ID | %s |\n' "$APPLICATION_ID"
+    printf '| Backend URL | %s |\n' "${BLESK_BACKEND_BASE_URL:-unset}"
+    printf '| AAB | %s (%s bytes) |\n' "${bundle#"$ROOT"/}" "$(stat -c %s "$bundle")"
+    printf '| AAB SHA-256 | %s |\n' "$bundle_sha256"
+    printf '| Signer certificate SHA-256 | %s |\n' "$signer_sha256"
+    printf '| Upload certificate approved | %s |\n' "$UPLOAD_CERT_APPROVED"
+    printf '| Verification | %s |\n' "$status"
+    printf '\nA local build is not a published release. Play upload and review are separate gates.\n'
+  } > "$REPORT_PATH"
+  printf 'Report: %s\n' "$REPORT_PATH"
+}
+
+pipeline_build() {
+  [[ -n "${BLESK_BACKEND_BASE_URL:-}" ]] || \
+    fail 'BLESK_BACKEND_BASE_URL is required for --build (e.g. the deployed Cloudflare Worker URL).'
+  [[ "$BLESK_BACKEND_BASE_URL" == https://* ]] || fail 'BLESK_BACKEND_BASE_URL must be an https:// URL.'
+  signing_preflight
+  local status=0
+  build_release_artifacts || status=$?
+  local bundle="$ROOT/app/build/outputs/bundle/release/app-release.aab"
+  [[ -s "$bundle" ]] && write_report "$bundle" "$([[ $status -eq 0 ]] && echo PASS || echo "exit $status")"
+  return "$status"
+}
+
+deploy_functions() {
+  [[ -t 0 ]] || fail '--deploy-functions requires an interactive terminal.'
+  [[ "${CONFIRM_PROJECT:-}" == "$PROJECT_ID" ]] || \
+    fail "Set CONFIRM_PROJECT=$PROJECT_ID to confirm the production project."
+  printf 'PRODUCTION DEPLOY\n  project: %s\n  region:  %s\n  targets: %s\n' "$PROJECT_ID" "$FUNCTIONS_REGION" "$FUNCTION_TARGETS"
+  printf '%s\n' 'Cloud Functions require the Blaze plan. The app currently uses the Cloudflare Worker when built with BLESK_BACKEND_BASE_URL.'
+  local answer
+  read -r -p "Type 'deploy $PROJECT_ID' to continue: " answer
+  [[ "$answer" == "deploy $PROJECT_ID" ]] || fail 'Confirmation mismatch; nothing was deployed.'
+  backend
+  firebase_cli deploy --only "$FUNCTION_TARGETS" --project "$PROJECT_ID"
+}
+
 mode="${1:-check}"
 [[ "$#" -le 1 ]] || { usage; exit 2; }
-[[ "$mode" == --dry-run ]] && mode="dry-run"
+case "$mode" in
+  --dry-run) mode="dry-run" ;;
+  --audit) mode="pipeline-audit" ;;
+  --test) mode="pipeline-test" ;;
+  --build) mode="pipeline-build" ;;
+  --deploy-functions) mode="deploy-functions" ;;
+esac
 case "$mode" in
   -h|--help) usage; exit 0 ;;
   deploy) fail 'Cloud deployment disabled: 0 EUR / no Blaze. Other release blockers also remain.' ;;
   check|dry-run|release-check|signing-check|verify-artifacts|backend|android|local|release-artifacts|aab) ;;
+  pipeline-audit|pipeline-test|pipeline-build|deploy-functions) ;;
   *) usage; exit 2 ;;
 esac
 preflight
@@ -335,8 +459,12 @@ case "$mode" in
   local) backend; android ;;
   release-artifacts) release_artifacts ;;
   aab) aab ;;
+  pipeline-audit) pipeline_audit ;;
+  pipeline-test) pipeline_test ;;
+  pipeline-build) pipeline_build ;;
+  deploy-functions) deploy_functions ;;
 esac
-if [[ "$mode" == check ]]; then
+if [[ "$mode" == check || "$mode" == pipeline-audit ]]; then
   printf '%s\n' 'CONFIGURATION INSPECTION COMPLETE — RELEASE NOT APPROVED.'
 elif [[ "$mode" != release-check ]]; then
   printf '%s\n' 'Selected local checks completed. This does not approve a release or deploy any cloud resources.'

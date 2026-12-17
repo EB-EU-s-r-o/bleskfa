@@ -4,9 +4,9 @@
   "description": "Server-side Google Play Billing verifier and RTDN webhook for Bleskova Faktura",
   "scripts": {
     "build": "tsc",
-    "test": "pnpm run build && node --test test/verifier.test.mjs",
-    "test:rules": "node --test --test-timeout=30000 ../firestore.test.js",
-    "deploy": "firebase deploy --only functions:verifyPlayPurchase,functions:handlePlayRtdn --project gen-lang-client-0115180408"
+    "test": "pnpm run build && node --test test/verifier.test.mjs test/starter.test.mjs",
+    "test:rules": "node --test --test-timeout=120000 ../firestore.test.js",
+    "deploy": "firebase deploy --only functions:verifyPlayPurchase,functions:handlePlayRtdn,functions:claimStarterCredits --project gen-lang-client-0115180408"
   },
   "engines": {
     "node": "22"

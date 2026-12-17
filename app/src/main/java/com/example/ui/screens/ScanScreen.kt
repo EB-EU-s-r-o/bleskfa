@@ -901,7 +901,7 @@ fun ReviewScannedInvoiceForm(
             .padding(20.dp)
             .testTag("review_scanned_form"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(bottom = 32.dp)
+        contentPadding = PaddingValues(bottom = 96.dp)
     ) {
         item(key = "preview") {
             Card(

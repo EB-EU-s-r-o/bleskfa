@@ -1,0 +1,18 @@
+{
+  "name": "bleskova-faktura-api",
+  "private": true,
+  "description": "Cloudflare Worker replacing Firebase Cloud Functions: starter credits + Play Billing verification (Firestore via REST).",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "test:emulator": "node --test test/firestore-rest.emulator.test.ts",
+    "build:check": "wrangler deploy --dry-run --outdir dist"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "wrangler": "4.173.1"
+  }
+}

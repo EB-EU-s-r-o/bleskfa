@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AiExtractionResult
 import com.example.data.BillingGateway
 import com.example.data.BillingProduct
+import com.example.data.RecentLoginRequiredException
 import com.example.data.CreditReservationResult
 import com.example.data.ExtractedInvoiceJson
 import com.example.data.Invoice
@@ -242,6 +243,11 @@ class InvoiceViewModel(
                     clearCredentialStateAction()
                 }
                 onSuccess()
+            } else if (result.exceptionOrNull() is RecentLoginRequiredException) {
+                onError(
+                    "Nič nebolo vymazané. Z bezpečnostných dôvodov sa odhláste, znova sa prihláste cez Google " +
+                        "a výmaz zopakujte do 4 minút."
+                )
             } else {
                 onError(
                     "Účet sa nepodarilo úplne vymazať. Časť údajov už mohla byť odstránená. " +

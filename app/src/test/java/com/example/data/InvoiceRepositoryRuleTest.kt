@@ -31,7 +31,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     @Test
     fun staleReservationCannotCommitOrRefundANewerScan() = runBlocking {
         val uid = signInTestUser("stale_${UUID.randomUUID()}@test.sk")
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
             val first = withTimeout(DEFAULT_TIMEOUT_MS) { repo.reserveScanCredit(uid) } as CreditReservationResult.Reserved
@@ -55,7 +55,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     fun anotherUserCannotOverwriteOrDeleteAnOwnersInvoice() = runBlocking {
         val email = "owner_write_${UUID.randomUUID()}@test.sk"
         val uid = signInTestUser(email)
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         val invoice = Invoice(id = UUID.randomUUID().toString(), supplierName = "Synthetic private merchant",
             issueDate = "2026-11-18", totalAmountCents = 1000L, userId = uid)
         try {
@@ -85,7 +85,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     @Test
     fun initializeUserStats_newUser_createsFirestoreDocWith10Credits() = runBlocking {
         val uid = signInTestUser("alice_${UUID.randomUUID()}@test.sk")
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
             val snap = withTimeout(DEFAULT_TIMEOUT_MS) {
@@ -100,9 +100,91 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     }
 
     @Test
+    fun repeatedDeleteAndReRegistration_sameIdentity_getsNoNewStarterBonusButAccountWorks() = runBlocking {
+        val email = "rereg_${UUID.randomUUID()}@test.sk"
+        val firstUid = signInTestUser(email)
+        val first = InvoiceRepository(context, firestore, auth, starterClaimer)
+        try {
+            initializeUserStats(first, firstUid)
+            assertEquals(10L, readCredits(firstUid))
+            assertTrue(withTimeout(DEFAULT_TIMEOUT_MS) { first.deleteAccount(firstUid) }.isSuccess)
+        } finally {
+            first.stopCloudSync()
+        }
+
+        var previousUid = firstUid
+        repeat(2) { round ->
+            val uid = signInTestUser(email)
+            assertFalse("round $round must create a new Auth identity", uid == previousUid)
+            val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
+            try {
+                initializeUserStats(repo, uid)
+                assertEquals("round $round must not get another starter bonus", 0L, readCredits(uid))
+                // The bonus-less account still works: it can store invoices.
+                withTimeout(DEFAULT_TIMEOUT_MS) {
+                    repo.insertInvoice(
+                        Invoice(
+                            id = UUID.randomUUID().toString(),
+                            supplierName = "Bez bonusu s.r.o.",
+                            issueDate = "2026-12-15",
+                            totalAmount = 5.0,
+                            totalAmountCents = 500L,
+                            category = "Iné",
+                            userId = uid
+                        )
+                    )
+                }
+                assertTrue(withTimeout(DEFAULT_TIMEOUT_MS) { repo.deleteAccount(uid) }.isSuccess)
+            } finally {
+                repo.stopCloudSync()
+            }
+            previousUid = uid
+        }
+    }
+
+    @Test
+    fun starterClaim_transientFailure_staysPendingAndRetriesOnceOnNextInitialization() = runBlocking {
+        val uid = signInTestUser("retry_${UUID.randomUUID()}@test.sk")
+        var attempts = 0
+        val flakyClaimer = StarterCreditsClaimer {
+            attempts++
+            if (attempts == 1) throw java.io.IOException("UNAVAILABLE: simulated transient failure")
+            starterClaimer.claim()
+        }
+        val repo = InvoiceRepository(context, firestore, auth, flakyClaimer)
+        try {
+            initializeUserStats(repo, uid)
+            assertEquals(1, attempts)
+            val afterFailure = withTimeout(DEFAULT_TIMEOUT_MS) {
+                firestore.collection("users").document(uid).get().await()
+            }
+            assertEquals("failed claim must not look like success", 0L, afterFailure.getLong("credits"))
+            assertEquals(true, afterFailure.getBoolean("starterClaimPending"))
+
+            initializeUserStats(repo, uid)
+            assertEquals("exactly one retry per initialization", 2, attempts)
+            val afterRetry = withTimeout(DEFAULT_TIMEOUT_MS) {
+                firestore.collection("users").document(uid).get().await()
+            }
+            assertEquals(10L, afterRetry.getLong("credits"))
+            assertFalse(afterRetry.contains("starterClaimPending"))
+
+            initializeUserStats(repo, uid)
+            assertEquals("settled claim must not be retried", 2, attempts)
+            assertEquals(10L, readCredits(uid))
+        } finally {
+            repo.stopCloudSync()
+        }
+    }
+
+    private suspend fun readCredits(uid: String): Long? = withTimeout(DEFAULT_TIMEOUT_MS) {
+        firestore.collection("users").document(uid).get().await().getLong("credits")
+    }
+
+    @Test
     fun insertAndEditInvoice_authenticatedOwner_persistsInCloudAndUpdatesTotals() = runBlocking {
         val uid = signInTestUser("owner_${UUID.randomUUID()}@test.sk")
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
 
@@ -151,7 +233,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     @Test
     fun reserveAndRollbackCredit_atomicReservation_restoresCreditOnce() = runBlocking {
         val uid = signInTestUser("credit_${UUID.randomUUID()}@test.sk")
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
 
@@ -190,7 +272,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     @Test
     fun concurrentReserveScanCredit_singleCreditRemaining_allowsOnlyOneWinner() = runBlocking {
         val uid = signInTestUser("race_${UUID.randomUUID()}@test.sk")
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
             // Burn 9 starter credits cleanly via reserve+commit so 1 remains
@@ -227,7 +309,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     @Test
     fun privilegeEscalation_clientSetsIsSubscribedTrue_failsWithPermissionDenied() = runBlocking {
         val uid = signInTestUser("hacker_${UUID.randomUUID()}@test.sk")
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
 
@@ -313,7 +395,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     @Test
     fun crossUserReadAndUnauthenticatedAccess_rejectedWithPermissionDenied() = runBlocking {
         val aliceUid = signInTestUser("alice_iso_${UUID.randomUUID()}@test.sk")
-        val aliceRepo = InvoiceRepository(context, firestore, auth)
+        val aliceRepo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(aliceRepo, aliceUid)
             val invId = UUID.randomUUID().toString()
@@ -371,7 +453,7 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
     fun deleteAccount_removesCloudAndLocalUserInvoicesAndProfile() = runBlocking {
         val email = "del_${UUID.randomUUID()}@test.sk"
         val uid = signInTestUser(email)
-        val repo = InvoiceRepository(context, firestore, auth)
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
         try {
             initializeUserStats(repo, uid)
             val invId = UUID.randomUUID().toString()
@@ -396,6 +478,19 @@ class InvoiceRepositoryRuleTest : FirestoreEmulatorTestBase() {
             // Reusing the same email must create a new Auth identity, not recover the deleted account.
             val newUid = signInTestUser(email)
             assertFalse(newUid == uid)
+        } finally {
+            repo.stopCloudSync()
+        }
+    }
+
+    @Test
+    fun deleteAccount_failsWhenCloudAccountIsNotSignedIn() = runBlocking {
+        val uid = signInTestUser("del_signedout_${UUID.randomUUID()}@test.sk")
+        val repo = InvoiceRepository(context, firestore, auth, starterClaimer)
+        try {
+            auth.signOut()
+            val delRes = withTimeout(DEFAULT_TIMEOUT_MS) { repo.deleteAccount(uid) }
+            assertTrue("deleteAccount must not report success without cloud access", delRes.isFailure)
         } finally {
             repo.stopCloudSync()
         }

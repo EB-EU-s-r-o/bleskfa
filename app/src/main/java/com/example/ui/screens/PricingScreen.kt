@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.BuildConfig
 import com.example.data.BillingProduct
 import com.example.data.PlayBillingUiState
 import com.example.ui.InvoiceViewModel
@@ -70,7 +71,8 @@ import com.example.ui.InvoiceViewModel
 fun PricingScreen(
     viewModel: InvoiceViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToScan: () -> Unit = {}
+    onNavigateToScan: () -> Unit = {},
+    subscriptionsEnabled: Boolean = BuildConfig.SUBSCRIPTIONS_ENABLED
 ) {
     BackHandler { onNavigateBack() }
 
@@ -208,8 +210,8 @@ fun PricingScreen(
                     }
                 }
 
-                // Subscription Card
-                item {
+                // Subscription Card (hidden in builds without subscriptions, gate G1)
+                if (subscriptionsEnabled) item {
                     Text(
                         text = "Predplatné (Google Play)",
                         style = MaterialTheme.typography.labelMedium.copy(
@@ -224,7 +226,7 @@ fun PricingScreen(
                     val outlineColor = MaterialTheme.colorScheme.outline
 
                     val subPriceLabel = catalogPrices[BillingProduct.PREMIUM_MONTHLY.productId]
-                        ?: BillingProduct.PREMIUM_MONTHLY.fallbackPrice
+                        ?: PRICE_LOADING_LABEL
 
                     Card(
                         modifier = Modifier
@@ -295,7 +297,18 @@ fun PricingScreen(
                                 BenefitRow(text = "Export mesačných PDF reportov pre účtovníka")
                             }
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                text = "Predplatné sa automaticky obnovuje každý mesiac za uvedenú cenu, kým ho nezrušíte. " +
+                                    "Zrušiť ho môžete kedykoľvek v Google Play → Platby a predplatné → Predplatné; " +
+                                    "prístup zostane do konca zaplateného obdobia.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("subscription_terms")
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             if (userStats.isSubscribed) {
                                 OutlinedButton(
@@ -353,7 +366,7 @@ fun PricingScreen(
                         CreditPackageRow(
                             title = BillingProduct.CREDITS_10.fallbackTitle,
                             price = catalogPrices[BillingProduct.CREDITS_10.productId]
-                                ?: BillingProduct.CREDITS_10.fallbackPrice,
+                                ?: PRICE_LOADING_LABEL,
                             badgeText = "Štartovací",
                             badgeColor = MaterialTheme.colorScheme.secondary,
                             badgeTextColor = MaterialTheme.colorScheme.onSecondary,
@@ -364,7 +377,7 @@ fun PricingScreen(
                         CreditPackageRow(
                             title = BillingProduct.CREDITS_50.fallbackTitle,
                             price = catalogPrices[BillingProduct.CREDITS_50.productId]
-                                ?: BillingProduct.CREDITS_50.fallbackPrice,
+                                ?: PRICE_LOADING_LABEL,
                             badgeText = "Najobľúbenejší",
                             badgeColor = MaterialTheme.colorScheme.primary,
                             badgeTextColor = MaterialTheme.colorScheme.onPrimary,
@@ -375,7 +388,7 @@ fun PricingScreen(
                         CreditPackageRow(
                             title = BillingProduct.CREDITS_100.fallbackTitle,
                             price = catalogPrices[BillingProduct.CREDITS_100.productId]
-                                ?: BillingProduct.CREDITS_100.fallbackPrice,
+                                ?: PRICE_LOADING_LABEL,
                             badgeText = "Ekonomický",
                             badgeColor = MaterialTheme.colorScheme.primaryContainer,
                             badgeTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -597,9 +610,18 @@ fun CreditPackageRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = price,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    style = if (price == PRICE_LOADING_LABEL) {
+                        MaterialTheme.typography.bodyMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
+                    },
+                    color = if (price == PRICE_LOADING_LABEL) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -622,3 +644,5 @@ fun CreditPackageRow(
         }
     }
 }
+
+private const val PRICE_LOADING_LABEL = "Cena sa načítava…"

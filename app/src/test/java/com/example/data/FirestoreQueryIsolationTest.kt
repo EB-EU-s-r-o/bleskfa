@@ -30,7 +30,7 @@ class FirestoreQueryIsolationTest : FirestoreEmulatorTestBase() {
         var bobUid: String? = null
         try {
             // User A: three invoices.
-            val aliceRepo = InvoiceRepository(context, firestore, auth)
+            val aliceRepo = InvoiceRepository(context, firestore, auth, starterClaimer)
             try {
                 withTimeout(INIT_TIMEOUT_MS) { aliceRepo.initializeUserStats(aliceUid) }
                 aliceIds.forEach { id ->
@@ -48,7 +48,7 @@ class FirestoreQueryIsolationTest : FirestoreEmulatorTestBase() {
             // User B: one invoice. Bob's repository must never surface Alice's rows.
             val bob = signInTestUser(bobEmail)
             bobUid = bob
-            val bobRepo = InvoiceRepository(context, firestore, auth)
+            val bobRepo = InvoiceRepository(context, firestore, auth, starterClaimer)
             try {
                 withTimeout(INIT_TIMEOUT_MS) { bobRepo.initializeUserStats(bob) }
                 val res = withTimeout(WRITE_TIMEOUT_MS) { bobRepo.insertInvoice(invoice(bobId, bob)) }
@@ -64,7 +64,7 @@ class FirestoreQueryIsolationTest : FirestoreEmulatorTestBase() {
 
             // Alice's repository still sees exactly her three after Bob wrote his own row.
             signInTestUser(aliceEmail)
-            val aliceRepoAgain = InvoiceRepository(context, firestore, auth)
+            val aliceRepoAgain = InvoiceRepository(context, firestore, auth, starterClaimer)
             try {
                 withTimeout(INIT_TIMEOUT_MS) { aliceRepoAgain.initializeUserStats(aliceUid) }
                 val again = withTimeout(QUERY_TIMEOUT_MS) {

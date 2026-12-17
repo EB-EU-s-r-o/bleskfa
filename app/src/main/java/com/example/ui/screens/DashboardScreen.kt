@@ -771,7 +771,7 @@ fun DashboardScreen(
                                 text = if (hasActiveFilters) {
                                     "Skúste upraviť vyhľadávací výraz, kategóriu alebo zrušiť aktívne filtre."
                                 } else {
-                                    "Stlačte tlačidlo 'Bleskový Sken' a odfotografujte svoj prvý doklad."
+                                    "Ťuknite na fotoaparát vpravo dole a odfoťte svoj prvý doklad."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

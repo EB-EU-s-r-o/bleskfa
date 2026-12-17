@@ -2,6 +2,7 @@ package com.example.base
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.StarterCreditsClaimer
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -20,6 +21,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import java.net.HttpURLConnection
+import java.net.URL
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE)
@@ -99,6 +102,33 @@ abstract class FirestoreEmulatorTestBase {
         }
     }
 
+    /**
+     * Test double for the server callable `claimStarterCredits`: grants 10 credits once per
+     * identity via the emulator's rules-bypassing admin REST API. The test identity is the
+     * e-mail (Google `sub` stand-in), and the ledger survives account deletion.
+     */
+    protected val starterClaimer = StarterCreditsClaimer {
+        withContext(Dispatchers.IO) {
+            val user = checkNotNull(auth.currentUser) { "claim requires a signed-in user" }
+            val identity = checkNotNull(user.email) { "test identity requires an e-mail" }
+            if (!starterLedger.add(identity)) return@withContext
+            val dbPath = "projects/${EmulatorEndpoints.PROJECT_ID}/databases/$databaseId"
+            val url = URL("http://${endpoints.firestoreHost}:${endpoints.firestorePort}/v1/$dbPath/documents:commit")
+            val body = """{"writes":[{"update":{"name":"$dbPath/documents/users/${user.uid}",""" +
+                """"fields":{"credits":{"integerValue":"10"}}},"updateMask":{"fieldPaths":["credits","starterClaimPending"]},""" +
+                """"currentDocument":{"exists":true}}]}"""
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Authorization", "Bearer owner")
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+            }
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            check(conn.responseCode in 200..299) { "emulator starter grant failed: ${conn.responseCode}" }
+            conn.disconnect()
+        }
+    }
+
     protected fun Throwable.unwrapFirestoreException(): FirebaseFirestoreException? {
         var current: Throwable? = this
         while (current != null) {
@@ -113,5 +143,7 @@ abstract class FirestoreEmulatorTestBase {
         const val API_KEY = "fake-api-key-for-emulator"
         const val DEFAULT_PASSWORD = "password123"
         const val AUTH_TIMEOUT_MS = 15_000L
+        /** Server-side starter grant ledger stand-in; never cleared by account deletion. */
+        val starterLedger: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     }
 }

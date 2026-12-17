@@ -6,6 +6,8 @@ const {
   assertFails,
   assertSucceeds,
 } = functionsRequire("@firebase/rules-unit-testing");
+functionsRequire("firebase/compat/firestore");
+const { FieldValue } = functionsRequire("firebase/compat/app").default.firestore;
 const { test, before, after, beforeEach, afterEach } = require("node:test");
 const fs = require("node:fs");
 
@@ -66,7 +68,7 @@ const EMULATOR_PORT = EMULATORS.firestore.port;
 function starterUserDoc(uid) {
   return {
     userId: uid,
-    credits: 10,
+    credits: 0,
     isSubscribed: false,
     totalInvoiced: 0,
     totalInvoicedCents: 0,
@@ -160,7 +162,64 @@ test("Unauthenticated user: denied read and write on users and invoices", async 
   );
 });
 
-test("User profile create: owner gets exactly 10 starter credits and cannot self-grant subscription", async () => {
+// Simulates claimStarterCredits (Admin SDK bypasses rules) after the client created a 0-credit profile.
+async function serverGrantStarterCredits(uid) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("users").doc(uid).update({ credits: 10, starterClaimPending: FieldValue.delete() });
+    await context.firestore().collection("starterGrants").doc(`hash-${uid}`).set({ provider: "google.com", firstUid: uid, creditsGranted: 10 });
+  });
+}
+
+test("Starter claim marker: client may only open it on create and can never settle or reopen it", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const ref = aliceDb.collection("users").doc(ALICE_UID);
+  await assertFails(ref.set({ ...starterUserDoc(ALICE_UID), starterClaimPending: false }));
+  await assertFails(ref.set({ ...starterUserDoc(ALICE_UID), starterClaimPending: "yes" }));
+  await assertSucceeds(ref.set({ ...starterUserDoc(ALICE_UID), starterClaimPending: true }));
+  // Client cannot settle the claim itself (with or without minting credits).
+  await assertFails(ref.update({ starterClaimPending: FieldValue.delete(), updatedAt: new Date(Date.now() - 500) }));
+  await assertFails(ref.update({ starterClaimPending: false, updatedAt: new Date(Date.now() - 500) }));
+  await assertFails(ref.update({ starterClaimPending: FieldValue.delete(), credits: 10, updatedAt: new Date(Date.now() - 500) }));
+  // Normal aggregate updates still work while the claim is pending.
+  await assertSucceeds(ref.update({ invoiceCount: 0, updatedAt: new Date(Date.now() - 500) }));
+  // After the server settles it, the client cannot reopen it.
+  await serverGrantStarterCredits(ALICE_UID);
+  await assertFails(ref.update({ starterClaimPending: true, updatedAt: new Date(Date.now() - 500) }));
+});
+
+test("User profile create: owner may create only a 0-credit profile; starter bonus is server-only", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).set({ ...starterUserDoc(ALICE_UID), credits: 10 }));
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).set({ ...starterUserDoc(ALICE_UID), credits: 1 }));
+});
+
+test("Starter grant ledger is invisible and immutable for clients, also across delete + re-registration", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const aliceRef = aliceDb.collection("users").doc(ALICE_UID);
+  await assertSucceeds(aliceRef.set(starterUserDoc(ALICE_UID)));
+  await serverGrantStarterCredits(ALICE_UID);
+
+  const ledger = aliceDb.collection("starterGrants").doc(`hash-${ALICE_UID}`);
+  await assertFails(ledger.get());
+  await assertFails(ledger.delete());
+  await assertFails(aliceDb.collection("starterGrants").doc("forged").set({ provider: "google.com", firstUid: ALICE_UID }));
+
+  // Account deletion: profile goes away, ledger stays.
+  await assertSucceeds(aliceRef.delete());
+  // Same person signs in again with a new uid: may only create a 0-credit profile.
+  const reborn = testEnv.authenticatedContext("alice-reborn-uid").firestore();
+  await assertFails(reborn.collection("users").doc("alice-reborn-uid").set({ ...starterUserDoc("alice-reborn-uid"), credits: 10 }));
+  await assertSucceeds(reborn.collection("users").doc("alice-reborn-uid").set(starterUserDoc("alice-reborn-uid")));
+  await assertFails(
+    reborn.collection("users").doc("alice-reborn-uid").update({ credits: 10, updatedAt: new Date(Date.now() - 500) })
+  );
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const snap = await context.firestore().collection("starterGrants").doc(`hash-${ALICE_UID}`).get();
+    require("node:assert/strict").equal(snap.exists, true);
+  });
+});
+
+test("User profile create: owner gets a 0-credit profile and cannot self-grant subscription", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const aliceRef = aliceDb.collection("users").doc(ALICE_UID);
   await assertSucceeds(
@@ -215,6 +274,7 @@ test("User credit transitions: reserve (-1), commit, rollback (+1) succeed; arbi
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const userRef = aliceDb.collection("users").doc(ALICE_UID);
   await assertSucceeds(userRef.set(starterUserDoc(ALICE_UID)));
+  await serverGrantStarterCredits(ALICE_UID);
 
   // Arbitrary credit minting fails
   await assertFails(

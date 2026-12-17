@@ -397,7 +397,7 @@ fun RecentInvoicesSummaryCard(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Naskenujte prvý doklad cez Bleskový Sken a sledujte prehľad splatnosti na jednom mieste.",
+                        text = "Odfoťte prvý doklad tlačidlom fotoaparátu vpravo dole a sledujte prehľad splatnosti na jednom mieste.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

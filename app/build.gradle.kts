@@ -16,6 +16,18 @@ val releaseKeystorePath = providers.environmentVariable("KEYSTORE_PATH").orNull
 val releaseStorePassword = providers.environmentVariable("STORE_PASSWORD").orNull
 val releaseKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull
 
+// Server endpoints: production Cloudflare Worker by default (Firebase project is on Spark, no Functions deployed).
+// -Pblesk.backendBaseUrl= (empty) falls back to Firebase callable functions in europe-west1.
+val defaultBackendBaseUrl = "https://bleskova-faktura-api.youh4ck3dme.workers.dev"
+val backendBaseUrl = (providers.gradleProperty("blesk.backendBaseUrl").orNull ?: defaultBackendBaseUrl)
+  .trim().trimEnd('/')
+require(backendBaseUrl.isEmpty() || backendBaseUrl.startsWith("https://")) {
+  "blesk.backendBaseUrl must be an https:// URL"
+}
+
+// First release ships without subscriptions (gate G1). -Pblesk.subscriptionsEnabled=true restores them.
+val subscriptionsEnabled = providers.gradleProperty("blesk.subscriptionsEnabled").orNull?.trim()?.toBooleanStrict() ?: false
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -27,6 +39,8 @@ android {
     targetSdk = 36
     versionCode = 2
     versionName = "1.1"
+    buildConfigField("String", "BACKEND_BASE_URL", "\"$backendBaseUrl\"")
+    buildConfigField("boolean", "SUBSCRIPTIONS_ENABLED", "$subscriptionsEnabled")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

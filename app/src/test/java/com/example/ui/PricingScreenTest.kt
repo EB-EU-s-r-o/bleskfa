@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,6 +73,7 @@ class PricingScreenTest {
         composeTestRule.setContent {
             MyApplicationTheme {
                 PricingScreen(
+                    subscriptionsEnabled = true,
                     viewModel = vm,
                     onNavigateBack = { backClicks += 1 }
                 )
@@ -101,6 +103,7 @@ class PricingScreenTest {
         composeTestRule.setContent {
             MyApplicationTheme {
                 PricingScreen(
+                    subscriptionsEnabled = true,
                     viewModel = vm,
                     onNavigateBack = {}
                 )
@@ -140,6 +143,7 @@ class PricingScreenTest {
         composeTestRule.setContent {
             MyApplicationTheme {
                 PricingScreen(
+                    subscriptionsEnabled = true,
                     viewModel = vm,
                     onNavigateBack = {}
                 )
@@ -167,6 +171,7 @@ class PricingScreenTest {
         composeTestRule.setContent {
             MyApplicationTheme {
                 PricingScreen(
+                    subscriptionsEnabled = true,
                     viewModel = vm,
                     onNavigateBack = {}
                 )
@@ -189,6 +194,7 @@ class PricingScreenTest {
         composeTestRule.setContent {
             MyApplicationTheme {
                 PricingScreen(
+                    subscriptionsEnabled = true,
                     viewModel = vm,
                     onNavigateBack = {}
                 )
@@ -238,6 +244,7 @@ class PricingScreenTest {
         composeTestRule.setContent {
             MyApplicationTheme {
                 PricingScreen(
+                    subscriptionsEnabled = true,
                     viewModel = vm,
                     onNavigateBack = {}
                 )
@@ -263,5 +270,26 @@ class PricingScreenTest {
         billing.setBillingState(PlayBillingUiState.Idle)
         composeTestRule.mainClock.advanceTimeByFrame()
         composeTestRule.onAllNodesWithTag("purchase_verification_dialog").assertCountEquals(0)
+    }
+
+    @Test
+    fun pricingScreen_subscriptionsDisabled_hidesPremiumAndKeepsCreditPacks() {
+        val (vm, _, billing) = buildHarness()
+        billing.setCatalogPrices(mapOf(BillingProduct.PREMIUM_MONTHLY.productId to "8,99 € / mesiac"))
+
+        composeTestRule.setContent {
+            MyApplicationTheme {
+                PricingScreen(subscriptionsEnabled = false, viewModel = vm, onNavigateBack = {})
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("buy_subscription_button").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("8,99 € / mesiac").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Predplatné (Google Play)").assertCountEquals(0)
+        composeTestRule.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasTestTag("buy_button_credit_pack_10"))
+        composeTestRule.onNodeWithTag("buy_button_credit_pack_10").performClick()
+        assertEquals(listOf(BillingProduct.CREDITS_10), billing.launchedProducts)
     }
 }
