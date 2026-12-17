@@ -72,6 +72,24 @@ Do Git nepatria `google-services.json`, App Check tajomstvá, prihlasovacie úda
 keystores, APK/AAB ani súkromné doklady a logy. Pri údržbe zachovaj rozpracované
 používateľské zmeny a do commitu vyber iba skontrolované súbory.
 
+## Vydanie z organizácie EB-EU s. r. o.
+
+Kanonický repozitár je [EB-EU-s-r-o/bleskfa](https://github.com/EB-EU-s-r-o/bleskfa).
+Prevádzkovateľ podľa [zásad ochrany osobných údajov](docs/privacy-policy.html) je
+EB-EU s. r. o., kontakt support@vorkei.com. Jediná identita aplikácie je
+`sk.bizagent.bleskovafaktura`; iné ID balíka (napr. `com.vorkei.*`) sa nepoužíva.
+Stav jednotlivých krokov nižšie nie je potvrdením živej konzoly.
+
+| Krok | Postup | Stav |
+| --- | --- | --- |
+| GitHub Actions | Odomknúť fakturáciu organizácie a znova spustiť CI na `main`. | NOT VERIFIED |
+| Actions secrets | V Settings → Secrets and variables → Actions pridať `GOOGLE_SERVICES_JSON`, `UPLOAD_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`. Hodnoty nepatria do Gitu ani chatu. | NOT VERIFIED |
+| Právne stránky | Vetva `gh-pages` obsahuje iba `privacy-policy.html` a `account-deletion.html`. Settings → Pages → Deploy from a branch → `gh-pages` / `/ (root)`. Pri zmene súborov v `docs/` ich skopírovať do `gh-pages`. | NOT VERIFIED |
+| Play Console | V účte EB-EU s. r. o. overiť, že existuje balík `sk.bizagent.bleskovafaktura` a že upload certifikát zodpovedá fingerprintu v [release návode](docs/release-signing-and-smoke-test.md). | NOT VERIFIED |
+| Play údaje | Po zapnutí Pages doplniť verejné HTTPS adresy do privacy policy a Data safety (výmaz účtu); `privacy_policy_url` v aplikácii je zatiaľ prázdny. | NOT VERIFIED |
+| Backend nákupov | Nasadenie Functions vyžaduje Blaze; kým platí rozhodnutie 0 €, platené produkty nefungujú. | BLOCKED |
+| Licencia | Repozitár je verejný bez licencie; zvolí vlastník. | OPEN |
+
 ### Vzor eFaktúry 2027
 
 Na domovskej obrazovke zvoľte **eFaktúra 2027 · Pozrieť vzor**. Prehľad zobrazuje údaje z priloženého XML. Tlačidlom **Zobraziť XML** otvoríte celý pôvodný doklad aj bez pripojenia. Ide o všeobecný ilustračný príklad OpenPeppol s pôvodnými dátumami a sadzbami. Ukážka slúži na prezeranie a neodosiela doklady.
