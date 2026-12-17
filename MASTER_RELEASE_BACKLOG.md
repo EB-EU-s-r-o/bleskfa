@@ -112,7 +112,29 @@ N1 → F-06, N2 → B-09, N3 → A-02/A-08/A-09/P-04, N4 → F-09, N5 → nič s
 
 **Iné fakty z 2026-12-17:** PR #7 s dvoma právnymi stránkami zlúčený (Pages ich zverejnili, `privacy-policy.html` aj `account-deletion.html` vracajú 200 bez `OWNER INPUT`). Rovnaké súbory sú pripravené na nahratie Erikom na `https://vorkei.com/bleskovafaktura/` (WordPress, hosting Websupport) a ako záloha na Google Drive účtu `youh4ck3dme@gmail.com`. Debug APK z aktuálnych zdrojov je nainštalovaný na Samsungu (SM-G950F). Úplný unit test nie je zelený (viď B-02). Nový repozitár `https://github.com/EB-EU-s-r-o/bleskfa` je prázdny a verejný; účty `youh4ck3dme` ani `erikbabcan-commits` do neho zatiaľ nemôžu zapisovať (nie sú členmi organizácie). Firebase CLI je prihlásené ako `erikbabcan@gmail.com`; prihlásenie `support@vorkei.com` robí Erik.
 
-**Čaká na Erika:** (1) testovací Google účet pre Sign in details; (2) potvrdenie G4 po prvom uploade; (3) min. 2 screenshoty z telefónu; (4) nahratie súborov na `vorkei.com`; (5) pridanie zapisovacieho prístupu do `EB-EU-s-r-o/bleskfa`; (6) súhlas so zostavením nového release AAB; (7) pridanie SHA-1 a SHA-256 *App signing key* do Firebase.
+**Čaká na Erika:** (1) testovací Google účet pre Sign in details; (2) potvrdenie G4 po prvom uploade; (3) min. 2 screenshoty z telefónu; (4) nahratie súborov na `vorkei.com`; (5) pridanie zapisovacieho prístupu do `EB-EU-s-r-o/bleskfa`; (6) súhlas so zostavením nového release AAB; (7) pridanie SHA-1 a SHA-256 *App signing key* do Firebase. (8) rozhodnutie o návrhoch N6–N9 z handoffu round5 (nižšie).
+
+### Externý handoff „round5“ — spracovanie 2026-12-17
+
+Zdroj: `204b981b-round5-final-handoff-c0c13bd.zip` (sha256 `6ea310899826fca4…`, 5 súborov: listing sk, kontrola právnych návrhov, 2 HTML drafty) z vetvy `round5/com-vorkei-migration`, commit `779aacc`. Ten commit v tomto repozitári neexistuje (iná kópia), preto sa každé tvrdenie overovalo voči vetve `kepler/prepare-google-play-launch` @ `01ea925`. Draft HTML s `[DOPLNIŤ]` sa nezverejňuje; naše stránky sú bez zástupných textov a **draft sa nesmie prevziať celý** (chýba v ňom Cloudflare Worker aj `starterGrants`).
+
+| Nález handoffu | Stav v našej vetve | Akcia |
+|---|---|---|
+| Identifikácia prevádzkovateľa | pokryté (ORSR, IČO 51226511); DPH status stále neuvedený | Erik |
+| Právne základy podľa účelov | iba súhrnne (sekcia 4 zásad) | **N6** |
+| Spracovatelia, región, prenosy | pokryté (Google, Cloudflare, Play); región Firestore zistený `firebase firestore:databases:get`: **`europe-west2` (Londýn)** | doplnené do zásad |
+| Retencia `billingTokens` (kód nastavuje `expireAt` 400 dní, TTL nezapnutá) | **v našom kóde `expireAt` nie je** (grep `cloudflare-worker/src`, `functions/src`), takže TTL nemôže fungovať; zásady sľubujú 10 rokov a automatické mazanie po 10 rokoch **neexistuje** | **N7** |
+| Práva, lehota, ÚOOÚ | pokryté (30 dní, overenie e-mailom); odkaz na ÚOOÚ doplnený | doplnené |
+| Výmaz ≠ zrušenie predplatného | nerelevantné (G1: bez predplatného) | vrátiť sa pri zavedení SUBS |
+| Hranice výmazu | pokryté; doplnená veta o kópiách PDF mimo aplikácie | doplnené |
+| URL zásad v aplikácii je prázdna | **neplatí**: `strings.xml:5` = `https://youh4ck3dme.github.io/BLESKFAKTURA/privacy-policy.html`; pri prechode na `vorkei.com` treba zmeniť `strings.xml`, Console a zostaviť nový AAB | **N8** |
+| Účinnosť, verzia, oznamovanie zmien | účinnosť 17. 12. 2026 je, verzia a oznamovanie zmien chýbajú | **N9** |
+| Vek 18+, Data Safety | pokryté | — |
+| Listing: odsek „KREDITY A PREDPLATNÉ“ a `blesk_premium_monthly` | **v rozpore s G1** (bez predplatného, B-09); neprevzaté, v Console ostáva náš text (A-02) | — |
+| Listing: poznámky k vydaniu, 3 krátke popisy | prevzaté do `docs/play-store/listing-sk.md` (253/500; 69, 75, 70 z 80 znakov, počty overené `len()` a zhodné s handoffom) | hotovo |
+| Listing: „ikona a feature graphic chýbajú“ | neplatí: obe sú v drafte listingu nahrané, chýbajú iba screenshoty | — |
+
+**Návrhy na schválenie Erikom** (nie sú v 71 úlohách, kým ich Erik neschváli): **N6** právne základy podľa účelov (právnik); **N7** retencia `billingTokens` — buď zapisovať `expireAt = nákup + 10 rokov` a zapnúť Firestore TTL, alebo mazať ručne; **N8** jedna kanonická URL zásad (`vorkei.com` alebo Pages) a jej zosúladenie v `strings.xml`, Console a AAB; **N9** verzia zásad a spôsob oznamovania zmien.
 
 ## 01 — Kritické technické blokery · P0 · 0/4
 
@@ -181,7 +203,7 @@ N1 → F-06, N2 → B-09, N3 → A-02/A-08/A-09/P-04, N4 → F-09, N5 → nič s
 | P-03 | P0 | [ ] | Privacy Policy: `starterGrants` — SHA-256 hash Google identity, účel (jednorazový bonus, ochrana proti zneužitiu), **zachovanie po výmaze účtu**, retencia; odstrániť označenie „návrh“ | CLAUDE | G5, P-02 | živá URL vracia 200, bez slova „návrh“, Erik schválil text | `curl` živej URL + schválenie — živá URL 200 a bez slova „návrh“ (2026-12-17); čaká na schválenie textu Erikom | +2,0 |
 | P-04 | P0 | [x] | Podklad Data Safety pre release bez predplatného: Collected/Shared, účel, povinné/voliteľné, šifrovanie pri prenose, žiadosť o výmaz — Auth údaje, doklady, fotografie → Firebase AI, **história nákupov kreditov** (purchase token hash, `billingTokens`), hash Google identity (`starterGrants`), App Check; bez údajov o predplatnom | CLAUDE | P-02, B-09 | tabuľka 1:1 s formulárom Play | `docs/play-console-declarations.md` aktualizovaný — `docs/play-console-declarations.md` + overenie voči kódu 2026-12-17 (žiadne Analytics/Crashlytics/Storage SDK, fotografie len lokálne, v Firestore profile nie je e-mail ani meno) | 0 |
 | P-05 | P0 | [ ] | Vyplniť Data Safety formulár v Play Console podľa P-04 | ERIK | P-04 | sekcia *Data safety* odoslaná | screenshot — Data safety vyplnené a uložené ako **draft** 2026-12-17 (Name, Email, User IDs, Purchase history, Other financial info, Photos, Diagnostics, Device IDs; šifrované pri prenose; nič nezdieľané); finálne uloženie blokuje Target audience a neodoslané na review | +2,0 |
-| P-06 | P0 | [ ] | `account-deletion.html`: postup v aplikácii (s re-autentifikáciou), e-mailová žiadosť, lehota, čo sa maže a čo zostáva (hash identity, záznamy nákupov) | CLAUDE | C4, G5 | text schválený Erikom | diff — stránka zverejnená (PR #7), ale text nespomína podmienku čerstvého prihlásenia z C4 (≤ 4 min); treba zosúladiť a nechať schváliť | 0 |
+| P-06 | P0 | [ ] | `account-deletion.html`: postup v aplikácii (s re-autentifikáciou), e-mailová žiadosť, lehota, čo sa maže a čo zostáva (hash identity, záznamy nákupov) | CLAUDE | C4, G5 | text schválený Erikom | diff — stránka zverejnená (PR #7) a podmienku čerstvého prihlásenia ≤ 4 min už obsahuje (overené čítaním `docs/account-deletion.html` 2026-12-17 večer; skoršia poznámka o chýbajúcej podmienke bola chybná); čaká na schválenie textu Erikom | 0 |
 | P-07 | P0 | [ ] | Webová URL výmazu účtu publikovaná a zadaná v Play Console (*Data deletion*) | ERIK | P-06 | URL 200, zadaná v Console | `curl` + screenshot — URL zadaná v drafte Data safety; živá stránka 200 po PR #7 | +2,5 |
 | P-08 | P1 | [x] | Retencia `billingTokens` / záznamov nákupov (účtovné dôvody) — rozhodnutie a lehota | ERIK | — | lehota zapísaná v Privacy Policy | záznam + diff — Erik 2026-12-17: záznamy o nákupoch 10 rokov, vybavenie žiadostí do 30 dní; zapísané v zásadách (PR #7) | 0 |
 | P-09 | P1 | [ ] | Texty v aplikácii pri výmaze: čo sa zmaže, čo zostane, potreba prihlásenia | CLAUDE | C4, G5 | texty zodpovedajú P-03/P-06 | diff + screenshot dialógu — texty v SettingsScreen upravené (necommitnuté pred 2026-12-17); screenshot dialógu chýba | 0 |
@@ -295,6 +317,7 @@ Aj pri GO: publikovanie (T-09) iba po samostatnom výslovnom súhlase Erika (D-0
 - `RELEASE_AUDIT.md` — nálezy C1–C6, skóre po oblastiach.
 - `RELEASE_GUIDE.md` — príkazy `release.sh`.
 - `RELEASE_REPORT.md` — výsledky kontrol s dôkazmi.
+- Handoff round5 — viď sekcia „Externý handoff round5“ vyššie (originál mimo repozitára).
 - `PLAY_CONSOLE_RUNBOOK.md` — ručné kroky Erika v Play/Firebase Console (poradie, hodnoty); stav sa vedie iba tu.
 - `docs/master-prompts.md` — zadania pre agenta (prepísané 2026-12-17), zrkadlené v `docs/google-play-launch.html`.
 - `PLAY_READINESS_BLUEPRINT.md` — **nahradený týmto dokumentom**; fázy 1–7 sú zlúčené takto:

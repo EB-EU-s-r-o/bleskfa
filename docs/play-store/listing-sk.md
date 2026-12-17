@@ -46,3 +46,17 @@ Podpora: support@vorkei.com
 ```
 
 Kontrola: slovo „predplatné“ sa v texte nevyskytuje: ÁNO.
+
+## Poznámky k vydaniu — interné testovanie (253/500)
+
+```text
+Interné testovanie: skenovanie dokladov fotoaparátom alebo z galérie, cloudové AI vyťaženie a lokálne OCR, kontrola a úprava údajov, prehľad výdavkov a DPH a export PDF. Prosíme testerov o spätnú väzbu k presnosti rozpoznania a prihlasovaniu cez Google.
+```
+
+## Alternatívne krátke popisy (zo spracovaného handoffu round5, 2026-12-17)
+
+Aktuálny krátky popis (79/80) ostáva; toto sú rovnocenné náhrady, ak by ho Console vrátila.
+
+- (69/80) `Odfotite doklad, skontrolujte údaje a majte výdavky a DPH v prehľade.`
+- (75/80) `Skenujte bločky a faktúry, upravte vyťažené údaje a exportujte PDF prehľad.`
+- (70/80) `Doklady, výdavky a DPH pre živnostníkov – sken, kontrola a PDF export.`
