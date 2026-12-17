@@ -1,5 +1,7 @@
 # Backend overovania Google Play nákupov
 
+> **Stav 2026-12-17:** release aplikácie používa Cloudflare Worker (`cloudflare-worker/`), nie tieto Firebase Functions (nenasadené, plán Spark). Kód ostáva pre budúce predplatné a RTDN; prvé vydanie je bez predplatného. Pozri `MASTER_RELEASE_BACKLOG.md`.
+
 Tento priečinok obsahuje TypeScript implementáciu Firebase Cloud Functions v2
 pre overovanie nákupov a predplatného. Prítomnosť kódu ani úspech jednotkových
 testov nepotvrdzujú, že sú funkcie nasadené alebo že prešiel skutočný Play nákup.

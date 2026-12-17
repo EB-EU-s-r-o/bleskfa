@@ -170,7 +170,7 @@ fun DashboardScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.AccountBalanceWallet,
-                            contentDescription = "Predplatné",
+                            contentDescription = "Kredity",
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -228,8 +228,8 @@ fun DashboardScreen(
                 NavigationBarItem(
                     selected = false,
                     onClick = onNavigateToPricing,
-                    icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Predplatné") },
-                    label = { Text("Predplatné") }
+                    icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Kredity") },
+                    label = { Text("Kredity") }
                 )
                 NavigationBarItem(
                     selected = false,
@@ -444,7 +444,7 @@ fun DashboardScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AccountBalanceWallet,
-                                    contentDescription = "Predplatné",
+                                    contentDescription = "Kredity",
                                     tint = MaterialTheme.colorScheme.tertiaryContainer,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -452,7 +452,7 @@ fun DashboardScreen(
 
                             Column {
                                 Text(
-                                    text = "Predplatné",
+                                    text = "Kredity",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )

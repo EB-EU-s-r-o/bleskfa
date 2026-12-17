@@ -381,7 +381,7 @@ class InvoiceViewModel(
                 when (reservation) {
                     is CreditReservationResult.InsufficientCredits -> {
                         _scanState.value = ScanUiState.Error(
-                            "Nemáte dostatok kreditov na skenovanie. Zakúpte si kredity alebo Blesk Premium v sekcii Predplatné."
+                            "Nemáte dostatok kreditov na skenovanie. Zakúpte si kredity v sekcii Kredity."
                         )
                         return@launch
                     }

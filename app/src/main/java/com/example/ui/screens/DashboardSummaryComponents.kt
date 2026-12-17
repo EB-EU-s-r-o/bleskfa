@@ -290,7 +290,7 @@ fun DashboardKpiSummaryCard(
                         }
 
                         Text(
-                            text = if (hasPendingPurchases) "Klepnutím znova overíte" else "Kredity & Predplatné",
+                            text = if (hasPendingPurchases) "Klepnutím znova overíte" else "Kredity",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (hasPendingPurchases) MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

@@ -101,7 +101,7 @@ fun PricingScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text("Predplatné a Kredity", fontWeight = FontWeight.Bold) },
+                title = { Text("Kredity", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
@@ -149,7 +149,7 @@ fun PricingScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Star,
-                                contentDescription = "Premium",
+                                contentDescription = "Kredity",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -163,7 +163,7 @@ fun PricingScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Nákupy a predplatné spracúva Google Play Billing s overením nároku na serveri.",
+                            text = "Nákupy spracúva Google Play Billing s overením nároku na serveri.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center

@@ -5,15 +5,38 @@ AI extrakcia účtovných údajov, kontrola a uloženie dokladu, prehľad a PDF 
 Rozhranie používa Kotlin a Jetpack Compose; dáta spracúva lokálne cez Room alebo
 po prihlásení cez Firebase.
 
+## Stav vydania (2026-12-17)
+
+Release na Google Play: **NO-GO**, readiness 61,7 %, 10 z 71 úloh hotových. Jediný zdroj pravdy je
+[MASTER_RELEASE_BACKLOG.md](MASTER_RELEASE_BACKLOG.md); ručné kroky v Play Console sú v
+[PLAY_CONSOLE_RUNBOOK.md](PLAY_CONSOLE_RUNBOOK.md), zadanie pre agenta s prehliadačom v
+[PLAY_CONSOLE_MASTER_PROMPT.md](PLAY_CONSOLE_MASTER_PROMPT.md). Prvé vydanie je bez predplatného
+(iba spotrebné kredity 10 / 50 / 100), backend je Cloudflare Worker.
+
 ## Kde začať
 
-- [Aktuálny stav a blokery](docs/project-status.md) — dôkazy s dátumom a commitom, PASS / FAIL / NOT VERIFIED.
+- [MASTER_RELEASE_BACKLOG.md](MASTER_RELEASE_BACKLOG.md) — úlohy, brány G1–G5, dôkazy a skóre.
+- [RELEASE_REPORT.md](RELEASE_REPORT.md) — výsledky kontrol s dátumom, [RELEASE_GUIDE.md](RELEASE_GUIDE.md) — príkazy `release.sh`.
+- [Historický stav a blokery](docs/project-status.md) — staršie dôkazy; aktuálny stav je v backlogu.
 - [Architektúra a dátové toky](docs/architecture.md).
 - [Lokálne zostavenie a testy](docs/local-verification.md).
 - [Firebase, App Check a diagnostika](docs/firebase-and-troubleshooting.md).
 - [Podpisovanie a release smoke test](docs/release-signing-and-smoke-test.md).
 - [Backend overovania nákupov](functions/README.md).
 - [Podklady pre Play Console](docs/play-console-declarations.md), [ochrana súkromia](docs/privacy-policy.html) a [vymazanie účtu](docs/account-deletion.html).
+
+## Pokračovanie na inom počítači
+
+1. `git clone https://github.com/EB-EU-s-r-o/bleskfa.git` (alebo pôvodné `youh4ck3dme/BLESKFAKTURA`), vetva `main`.
+2. Nainštaluj JDK 21, Node.js 22, pnpm 12.15.0, Android SDK 36.1; `JAVA_HOME` nasmeruj na JDK 21
+   (na vývojovom stroji `/home/vorkei/android-studio-install/jbr`).
+3. **Do repozitára nepatria, musíš si ich zabezpečiť sám:** `app/google-services.json` (stiahni z Firebase Console,
+   projekt `gen-lang-client-0115180408`, Android app `com.vorkei.bleskovafaktura`), upload keystore (`~/.secrets/apk/`,
+   heslá zadáva iba Erik), `local.properties`, `.env`.
+4. Unit testy bežia pod emulátormi: `firebase emulators:exec --only firestore,auth --project demo-no-project "./gradlew :app:testDebugUnitTest"`.
+   Dnes (2026-12-17) plný beh zlyhal na timeout, viď B-02 v backlogu.
+5. Debug APK na zariadenie: `./gradlew --offline :app:assembleDebug`, potom `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+6. Pred každou prácou prečítaj [CLAUDE.md](CLAUDE.md) a backlog. Bez súhlasu Erika žiadny deploy, merge, upload do Play ani zmena podpisových kľúčov.
 
 ## Identita aplikácie
 

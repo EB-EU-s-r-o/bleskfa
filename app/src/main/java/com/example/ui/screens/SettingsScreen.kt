@@ -199,7 +199,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                         ) {
-                            Text("Spravovať predplatné a kredity", fontWeight = FontWeight.Bold)
+                            Text("Spravovať kredity", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -316,7 +316,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                         Text(
-                            text = "Spustí výmaz profilu, dokladov a priradených snímok. Cloudový výmaz vyžaduje pripojenie a môže vyžadovať nové prihlásenie. Technické záznamy o nákupoch sa týmto postupom nemažú.",
+                            text = "Vymaže profil, doklady a snímky. Vyžaduje pripojenie a nedávne prihlásenie (do 4 minút), inak sa nič nevymaže. Zostane len hash identity pre štartovací bonus a technické záznamy o nákupoch.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -365,7 +365,7 @@ fun SettingsScreen(
                             "1. Spracúvané údaje: Google identifikátor účtu (UID, e-mail, meno), účtovné doklady (dodávateľ, IČO/DIČ, dátumy, sumy, DPH) a snímky dokladov.\n\n" +
                             "2. Účel a bezpečnosť: Autentifikácia cez Google/Firebase Auth, cloudová synchronizácia vo Firestore (prístup prísne izolovaný na váš UID), jednorazová AI extrakcia cez Firebase AI Logic (chránené cez App Check / Play Integrity) a overenie nákupov Google Play Billing.\n\n" +
                             "3. Lokálne OCR: Rozpoznávanie fotografie prebieha v zariadení. ML Kit môže odosielať diagnostické a prevádzkové metriky. Ukladanie a synchronizácia dokladu závisia od typu účtu.\n\nLokálne údaje: PDF exporty sa čistia pri ďalšom exporte a odhlásení. Archivované fotografie zostávajú v súkromnom úložisku aplikácie; odhlásenie nezaručuje ich vymazanie.\n\n" +
-                            "4. Výmaz údajov: Výmaz spustíte tu v Nastaveniach alebo oň požiadate e-mailom na $supportEmail. Cloudový výmaz vyžaduje pripojenie a môže vyžadovať nové prihlásenie. Pri chybe sa výmaz nemusí dokončiť; riaďte sa zobrazenou správou. Technické záznamy o overení nákupov sa týmto postupom nemažú.",
+                            "4. Výmaz údajov: Výmaz spustíte tu v Nastaveniach alebo oň požiadate e-mailom na $supportEmail. Výmaz vyžaduje pripojenie a prihlásenie nie staršie než 4 minúty; ak je staršie, nič sa nevymaže a aplikácia vás vyzve na nové prihlásenie. Po výmaze zostane hash identity Google (ochrana pred opakovaným štartovacím bonusom) a technické záznamy o overení nákupov; neobsahujú e-mail ani meno.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -383,7 +383,7 @@ fun SettingsScreen(
             onDismissRequest = { if (!isDeleting) showDeleteConfirm = false },
             title = { Text("Natrvalo vymazať účet?", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Táto akcia je nevratná. Po úspešnom dokončení sa odstráni účet, doklady, štatistiky a zostávajúce kredity. Pri chybe môže byť výmaz čiastočný. Technické záznamy o nákupoch zostávajú zachované.")
+                Text("Táto akcia je nevratná. Odstráni sa účet, doklady, štatistiky a zostávajúce kredity. Ak je prihlásenie staršie než 4 minúty, nič sa nevymaže a budete vyzvaní na nové prihlásenie. Hash identity pre štartovací bonus a technické záznamy o nákupoch zostanú zachované.")
             },
             confirmButton = {
                 Button(

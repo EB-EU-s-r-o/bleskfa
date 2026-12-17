@@ -1,5 +1,7 @@
 # Stav projektu a otvorené body
 
+> **Pozn. 2026-12-17 (večer):** aktuálny stav vydania je iba v `MASTER_RELEASE_BACKLOG.md` (backend = Cloudflare Worker, prvé vydanie bez predplatného). Tento dokument je historický.
+
 Technická revízia začala 18. 11. 2026 z `origin/main` **5230a3f**. Tento dokument je
 aktuálny rozcestník; počty testov a živé merania zo starších revízií nie sú automaticky
 výsledkami tejto vetvy. Postup buildu je v [lokálnom návode](local-verification.md),
