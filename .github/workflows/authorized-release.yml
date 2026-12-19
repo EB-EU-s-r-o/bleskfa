@@ -53,7 +53,7 @@ jobs:
           package-manager-cache: false
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.15.0
           run_install: false
@@ -66,13 +66,13 @@ jobs:
         run: echo "version=$(bash scripts/android-toolchain.sh version)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           packages: platform-tools platforms;android-36.1 build-tools;${{ steps.android_tools.outputs.version }} emulator system-images;android-30;google_apis;x86_64
           log-accepted-android-sdk-licenses: false
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Run Firestore/Auth emulator and Android tests
         env:
@@ -121,7 +121,7 @@ jobs:
           package-manager-cache: false
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 12.15.0
           run_install: false
@@ -131,7 +131,7 @@ jobs:
         run: echo "version=$(bash scripts/android-toolchain.sh version)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           packages: platform-tools platforms;android-36.1 build-tools;${{ steps.android_tools.outputs.version }}
           log-accepted-android-sdk-licenses: false
@@ -144,7 +144,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
           jar="$RUNNER_TEMP/bundletool-all-$version.jar"
-          curl --fail --location --silent --show-error \
+          curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
             "https://github.com/google/bundletool/releases/download/$version/bundletool-all-$version.jar" \
             --output "$jar"
           printf '%s  %s\n' "$digest" "$jar" | sha256sum --check
@@ -152,7 +152,7 @@ jobs:
           echo "BUNDLETOOL_JAR=$jar" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Install existing signing material and Firebase client configuration
         id: signing_material

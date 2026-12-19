@@ -343,7 +343,7 @@ NODE
 worker_tests() {
   step 'Cloudflare Worker typecheck and unit tests'
   pnpm --dir cloudflare-worker install --frozen-lockfile --ignore-workspace
-  (cd cloudflare-worker && npx tsc --noEmit && node --test test/jwt.test.ts)
+  (cd cloudflare-worker && pnpm exec tsc --noEmit && node --test test/jwt.test.ts)
 }
 
 pipeline_test() {
