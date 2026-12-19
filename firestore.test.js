@@ -385,7 +385,7 @@ test("Server-only billingTokens collection: clients cannot read, forge, or repla
     ownerUid: ALICE_UID,
     productId: "blesk_credits_100",
     productType: "INAPP",
-    packageName: "sk.bizagent.bleskovafaktura",
+    packageName: "com.vorkei.bleskovafaktura",
     status: "CREDITED",
     creditsGranted: 100,
   };

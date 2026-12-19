@@ -147,6 +147,19 @@ test("Play API outage leaves purchases unconsumed and grants no credits", async 
   assert.equal(client.consumed.length, 0);
 });
 
+test("Expected package is the Play Console identity and historical package is rejected", async () => {
+  assert.equal(EXPECTED_PACKAGE_NAME, "com.vorkei.bleskovafaktura");
+  const store = createInMemoryStore();
+  const client = createFakePlayClient();
+  await assert.rejects(
+    () => verifyAndGrantPlayPurchase(
+      { uid: "user_1", packageName: "sk.bizagent.bleskovafaktura", productId: "blesk_credits_10", purchaseToken: "tok_valid_1234567890" },
+      client, store),
+    (err) => err instanceof VerificationError && err.code === "invalid-argument"
+  );
+  assert.equal(store.tokens.size, 0);
+});
+
 test("Rejects packageName mismatch and unknown productId", async () => {
   const store = createInMemoryStore();
   const client = createFakePlayClient();

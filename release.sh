@@ -119,10 +119,12 @@ preflight() {
   check_signing_config
   [[ "$(git rev-parse --show-toplevel)" == "$ROOT" ]] || fail 'Place release.sh at the repository root.'
   case "$(git remote get-url origin)" in
+    https://github.com/EB-EU-s-r-o/bleskfa|https://github.com/EB-EU-s-r-o/bleskfa.git|git@github.com:EB-EU-s-r-o/bleskfa.git) ;;
+    # Historický remote, ponechaný pre staršie klony:
     https://github.com/youh4ck3dme/BLESKFAKTURA|https://github.com/youh4ck3dme/BLESKFAKTURA.git|git@github.com:youh4ck3dme/BLESKFAKTURA.git) ;;
     *) fail 'Unexpected origin; inspect it locally before proceeding.' ;;
   esac
-  printf 'Repository: youh4ck3dme/BLESKFAKTURA\nCloud target (not deployed): %s\n' "$PROJECT_ID"
+  printf 'Repository: %s\nCloud target (not deployed): %s\n' "$(git remote get-url origin)" "$PROJECT_ID"
   git branch --show-current
   git status --short
   git log -3 --oneline
