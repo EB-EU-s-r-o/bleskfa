@@ -53,8 +53,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -281,26 +279,7 @@ fun ScanScreen(
         },
         floatingActionButton = {
             if (scanState is ScanUiState.Idle && stagedBitmap == null && !isDecodingImage) {
-                ExtendedFloatingActionButton(
-                    onClick = { requestCameraAndCapture() },
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .testTag("fab_instant_camera_capture"),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PhotoCamera,
-                        contentDescription = "Odfotiť nový doklad"
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Odfotiť nový doklad",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
+                CameraScanFab(onCapture = { requestCameraAndCapture() })
             }
         }
     ) { innerPadding ->
@@ -922,7 +901,7 @@ fun ReviewScannedInvoiceForm(
             .padding(20.dp)
             .testTag("review_scanned_form"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(bottom = 32.dp)
+        contentPadding = PaddingValues(bottom = 96.dp)
     ) {
         item(key = "preview") {
             Card(

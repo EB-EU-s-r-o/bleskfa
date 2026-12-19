@@ -12,7 +12,8 @@ testy používajú fakes, produkčné implementácie sú `InvoiceRepository`,
 `PlayBillingManager` a `InvoiceAiService`.
 
 `namespace = com.example` je Kotlin/Android namespace; identita inštalovanej aplikácie
-je `applicationId = sk.bizagent.bleskovafaktura`. Zmena namespace nie je súčasťou údržby.
+je `applicationId = com.vorkei.bleskovafaktura`. Zmena namespace nie je súčasťou údržby.
+Legacy `sk.bizagent.bleskovafaktura` sa používa už len ako porovnávací build.
 
 ## Skenovanie a uloženie
 

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.example.R
 import com.example.data.Invoice
 import com.example.data.UserInfo
 import com.example.fakes.FakeBillingGateway
@@ -122,8 +123,25 @@ class SettingsScreenTest {
         }
 
         composeTestRule.waitForIdle()
-        // Empty privacy_policy_url in strings.xml hides the web HTTPS link button
-        composeTestRule.onAllNodesWithTag("privacy_policy_web_button").assertCountEquals(0)
+        // Live https:// privacy_policy_url renders the web link button
+        composeTestRule.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasTestTag("privacy_policy_web_button"))
+        composeTestRule.onNodeWithTag("privacy_policy_web_button").assertIsDisplayed()
+        assertEquals(
+            "https://youh4ck3dme.github.io/BLESKFAKTURA/privacy-policy.html",
+            composeTestRule.activity.getString(R.string.privacy_policy_url)
+        )
+
+        // The button must open the exact public HTTPS page, not a placeholder
+        composeTestRule.onNodeWithTag("privacy_policy_web_button").performClick()
+        composeTestRule.waitForIdle()
+
+        val privacyIntent = Shadows.shadowOf(composeTestRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, privacyIntent?.action)
+        assertEquals(
+            "https://youh4ck3dme.github.io/BLESKFAKTURA/privacy-policy.html",
+            privacyIntent?.data.toString()
+        )
 
         // Open and close Privacy Policy modal
         composeTestRule.onNode(hasScrollToIndexAction())

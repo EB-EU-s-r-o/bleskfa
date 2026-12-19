@@ -5,10 +5,23 @@
 | Nastavenie | Očakávaná hodnota |
 | --- | --- |
 | Projekt | `gen-lang-client-0115180408` |
-| Android applicationId | `sk.bizagent.bleskovafaktura` |
-| Firebase Android app ID | `1:356987646276:android:45325d3dea6c248380e711` |
+| Android applicationId | `com.vorkei.bleskovafaktura` |
+| Firebase Android app ID | `1:356987646276:android:8191ba13e7d72ade80e711` |
 | Provider debug | `DebugAppCheckProviderFactory` |
 | Provider release | `PlayIntegrityAppCheckProviderFactory` |
+
+Lokálny ignorovaný `app/google-services.json` pre projekt
+`gen-lang-client-0115180408` obsahuje dva Android klienty: aktuálny
+`com.vorkei.bleskovafaktura` (app ID `1:356987646276:android:8191ba13e7d72ade80e711`,
+2 Android OAuth klienti a 1 web OAuth klient) a historický
+`sk.bizagent.bleskovafaktura` (app ID `1:356987646276:android:45325d3dea6c248380e711`,
+4 Android OAuth klienti a 1 web OAuth klient). Aktuálny Gradle build má jediný
+`applicationId`, nemá product flavors ani rozdielny debug/release suffix; obe
+varianty preto používajú aktuálny balík. Starý Firebase klient nemaž bez potvrdenia
+vlastníka a kontroly jeho používania mimo tohto pracovného stromu. Obsah lokálneho
+súboru nepotvrdzuje aktuálny stav registrácií v Firebase Console ani to, že OAuth
+certifikáty zodpovedajú debug, upload alebo Play App Signing kľúču; tieto zhody
+zostávajú **NOT VERIFIED**.
 
 Pred diagnostikou porovnaj tieto údaje so skutočne nainštalovaným APK, jeho variantom,
 podpisovým certifikátom a konfiguráciou Firebase. Samotný názov súboru APK nestačí.

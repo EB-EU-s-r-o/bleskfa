@@ -442,4 +442,17 @@ class InvoiceViewModelScanTest {
         assertTrue(message!!.contains("Časť údajov už mohla byť odstránená."))
     }
 
+    @Test
+    fun staleLoginAccountDeletion_reportsNothingDeletedAndAsksForReSignIn() = runTest(dispatcher) {
+        val repository = FakeInvoiceDataGateway().apply {
+            deleteAccountResult = Result.failure(com.example.data.RecentLoginRequiredException())
+        }
+        val vm = viewModel(repository)
+        var message: String? = null
+        vm.deleteAccount(onSuccess = { error("must not succeed") }, onError = { message = it })
+        runCurrent()
+        assertTrue(message!!.startsWith("Nič nebolo vymazané."))
+        assertFalse(message!!.contains("Časť údajov"))
+    }
+
 }

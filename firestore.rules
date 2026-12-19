@@ -69,8 +69,11 @@ service cloud.firestore {
                        isValidId(userId) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'credits', 'isSubscribed', 'totalInvoiced', 'totalInvoicedCents', 'invoiceCount', 'createdAt']) &&
-                       incoming().keys().hasOnly(['userId', 'credits', 'isSubscribed', 'totalInvoiced', 'totalInvoicedCents', 'invoiceCount', 'activeReservationId', 'createdAt', 'updatedAt']) &&
-                       incoming().credits == 10 &&
+                       incoming().keys().hasOnly(['userId', 'credits', 'isSubscribed', 'totalInvoiced', 'totalInvoicedCents', 'invoiceCount', 'activeReservationId', 'starterClaimPending', 'createdAt', 'updatedAt']) &&
+                       // Starter bonus is granted only server-side (claimStarterCredits), once per Google identity.
+                       incoming().credits == 0 &&
+                       // A new profile may only request a claim; only the server settles (removes) it.
+                       (!('starterClaimPending' in incoming()) || incoming().starterClaimPending == true) &&
                        incoming().isSubscribed == false &&
                        incoming().totalInvoiced == 0 &&
                        incoming().totalInvoicedCents == 0 &&

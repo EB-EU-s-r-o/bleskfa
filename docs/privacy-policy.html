@@ -36,7 +36,7 @@
 </head>
 <body>
   <h1>Zásady ochrany osobných údajov</h1>
-  <p class="meta">Aplikácia: Blesková Faktúra (<code>sk.bizagent.bleskovafaktura</code>) • Účinnosť od: <strong>17. 12. 2026</strong></p>
+  <p class="meta">Aplikácia: Blesková Faktúra (<code>com.vorkei.bleskovafaktura</code>) • Účinnosť od: <strong>17. 12. 2026</strong></p>
 
   <section>
     <h2>1. Prevádzkovateľ a kontakt</h2>
@@ -64,7 +64,7 @@
   <section>
     <h2>3. Účel a príjemcovia (spracovatelia)</h2>
     <ul>
-      <li><strong>Google (Firebase Authentication, Cloud Firestore, App Check):</strong> prihlásenie, cloudová synchronizácia dokladov a ochrana rozhraní.</li>
+      <li><strong>Google (Firebase Authentication, Cloud Firestore, App Check):</strong> prihlásenie, cloudová synchronizácia dokladov a ochrana rozhraní. Databáza Cloud Firestore je umiestnená v regióne <code>europe-west2</code> (Londýn, Spojené kráľovstvo).</li>
       <li><strong>Google (Firebase AI Logic, Gemini):</strong> ak zvolíte AI extrakciu, snímka dokladu sa odošle cez TLS na vyťaženie polí a spotrebuje sa 1 kredit. Aplikácia snímku neukladá do Firestore. Spracúvanie na strane Google sa riadi <a href="https://ai.google.dev/gemini-api/terms">podmienkami Gemini API</a>. Lokálne OCR žiadnu snímku do cloudu neposiela. Výsledok AI môže byť nesprávny; údaje skontrolujte pred uložením. Aplikácia nie je účtovné ani daňové poradenstvo.</li>
       <li><strong>Cloudflare (Workers):</strong> náš backend overuje nákupy a prideľuje štartovací bonus. Prijíma token prihlásenia, token integrity a nákupný token a zapisuje do Firestore; nezískava čísla platobných kariet. Cloudflare môže technicky spracúvať IP adresu a metadáta požiadavky.</li>
       <li><strong>Google Play (Billing, Developer API):</strong> nákup balíkov kreditov a overenie nákupu.</li>
@@ -97,7 +97,7 @@
   <section>
     <h2>7. Vaše práva</h2>
     <p>
-      Podľa GDPR máte právo na prístup, opravu (v detaile dokladu), výmaz, obmedzenie spracúvania, prenosnosť (export do PDF), namietanie a sťažnosť na Úrad na ochranu osobných údajov SR. Žiadosti vybavujeme do <strong>30 dní</strong> od doručenia. Kontakt: <a href="mailto:support@vorkei.com">support@vorkei.com</a>.
+      Podľa GDPR máte právo na prístup, opravu (v detaile dokladu), výmaz, obmedzenie spracúvania, prenosnosť (export do PDF), namietanie a sťažnosť na <a href="https://dataprotection.gov.sk/">Úrad na ochranu osobných údajov SR</a>. Žiadosti vybavujeme do <strong>30 dní</strong> od doručenia. Kontakt: <a href="mailto:support@vorkei.com">support@vorkei.com</a>.
     </p>
   </section>
 </body>

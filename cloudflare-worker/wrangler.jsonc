@@ -1,0 +1,19 @@
+{
+  // Replaces Firebase Cloud Functions (Spark plan has none). Firebase Auth + Firestore stay on Google.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bleskova-faktura-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "gen-lang-client-0115180408",
+    "FIREBASE_PROJECT_NUMBER": "356987646276",
+    "FIRESTORE_DATABASE_ID": "ai-studio-android-bleskovf-056698ab-4e20-4c12-b4ec-52ee9d53a81d",
+    // Pub/Sub push subscription for Play RTDN must send an OIDC token for this audience/account.
+    "RTDN_AUDIENCE": "https://bleskova-faktura-api/rtdn",
+    "RTDN_SERVICE_ACCOUNT_EMAIL": ""
+  }
+  // Secret (never in this file): GOOGLE_SERVICE_ACCOUNT_JSON -> `wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON`
+}

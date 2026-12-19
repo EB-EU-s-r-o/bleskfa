@@ -31,4 +31,7 @@ node_modules/
 __pycache__/
 functions/lib/
 hosting/legal/
+google-services.json
 app/google-services.json
+__pycache__/
+*.py[cod]

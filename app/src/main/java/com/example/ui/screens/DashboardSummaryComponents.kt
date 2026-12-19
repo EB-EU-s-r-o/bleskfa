@@ -290,7 +290,7 @@ fun DashboardKpiSummaryCard(
                         }
 
                         Text(
-                            text = if (hasPendingPurchases) "Klepnutím znova overíte" else "Kredity & Predplatné",
+                            text = if (hasPendingPurchases) "Klepnutím znova overíte" else "Kredity",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (hasPendingPurchases) MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -397,7 +397,7 @@ fun RecentInvoicesSummaryCard(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Naskenujte prvý doklad cez Bleskový Sken a sledujte prehľad splatnosti na jednom mieste.",
+                        text = "Odfoťte prvý doklad tlačidlom fotoaparátu vpravo dole a sledujte prehľad splatnosti na jednom mieste.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

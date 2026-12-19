@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.gradle.api.tasks.Exec
 import java.time.Duration
 
 plugins {
@@ -10,27 +11,48 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val releaseKeystorePath = providers.environmentVariable("KEYSTORE_PATH").orNull
+  ?.takeIf { it.isNotBlank() }
+val releaseStorePassword = providers.environmentVariable("STORE_PASSWORD").orNull
+val releaseKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull
+
+// Server endpoints: production Cloudflare Worker by default (Firebase project is on Spark, no Functions deployed).
+// -Pblesk.backendBaseUrl= (empty) falls back to Firebase callable functions in europe-west1.
+val defaultBackendBaseUrl = "https://bleskova-faktura-api.youh4ck3dme.workers.dev"
+val backendBaseUrl = (providers.gradleProperty("blesk.backendBaseUrl").orNull ?: defaultBackendBaseUrl)
+  .trim().trimEnd('/')
+require(backendBaseUrl.isEmpty() || backendBaseUrl.startsWith("https://")) {
+  "blesk.backendBaseUrl must be an https:// URL"
+}
+
+// First release ships without subscriptions (gate G1). -Pblesk.subscriptionsEnabled=true restores them.
+val subscriptionsEnabled = providers.gradleProperty("blesk.subscriptionsEnabled").orNull?.trim()?.toBooleanStrict() ?: false
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
+  buildToolsVersion = providers.gradleProperty("android.buildToolsVersion").get()
 
   defaultConfig {
-    applicationId = "sk.bizagent.bleskovafaktura"
+    applicationId = "com.vorkei.bleskovafaktura"
     minSdk = 24
     targetSdk = 36
     versionCode = 2
     versionName = "1.1"
+    buildConfigField("String", "BACKEND_BASE_URL", "\"$backendBaseUrl\"")
+    buildConfigField("boolean", "SUBSCRIPTIONS_ENABLED", "$subscriptionsEnabled")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
       keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      if (releaseKeystorePath != null) {
+        storeFile = file(releaseKeystorePath)
+        storePassword = releaseStorePassword
+        keyPassword = releaseKeyPassword
+      }
     }
     // Keep AGP's standard debug signing config and automatic debug keystore.
   }
@@ -113,7 +135,6 @@ dependencies {
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)
-  // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
@@ -141,9 +162,29 @@ tasks.withType<Test> {
   maxHeapSize = "768m"
   maxParallelForks = 1
   forkEvery = 1
-  // Cold Robolectric SDK downloads and emulator-backed tests need more than two minutes.
-  timeout.set(Duration.ofMinutes(10))
+  // Previous full-task attempts exceeded 10m; the latest full debug build/test/lint run took 19m56s.
+  timeout.set(Duration.ofMinutes(20))
   testLogging {
     events("passed", "failed", "skipped")
+  }
+}
+
+val verifyReleaseEligibility = tasks.register<Exec>("verifyReleaseEligibility") {
+  group = "verification"
+  commandLine("bash", rootProject.file("release.sh").absolutePath, "release-check")
+  workingDir(rootProject.projectDir)
+}
+
+tasks.configureEach {
+  if (name in setOf(
+      "assembleRelease",
+      "bundleRelease",
+      "packageRelease",
+      "packageReleaseBundle",
+      "packageReleaseUniversalApk",
+      "signReleaseBundle",
+    )
+  ) {
+    dependsOn(verifyReleaseEligibility)
   }
 }

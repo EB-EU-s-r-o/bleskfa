@@ -49,7 +49,8 @@ sealed interface CreditReservationResult {
 class InvoiceRepository(
     context: Context,
     private val injectedFirestore: FirebaseFirestore? = null,
-    private val injectedAuth: FirebaseAuth? = null
+    private val injectedAuth: FirebaseAuth? = null,
+    private val starterCreditsClaimer: StarterCreditsClaimer = FirebaseStarterCreditsClaimer
 ) : InvoiceDataGateway {
     private val appContext = context.applicationContext
     private val database = AppDatabase.getDatabase(appContext)
@@ -224,19 +225,28 @@ class InvoiceRepository(
             try {
                 val doc = userRef.get().await()
                 if (!doc.exists()) {
+                    // Profiles start at 0 credits; the one-time starter bonus is granted only by
+                    // the server (claimStarterCredits), once per Google identity.
                     val starterPayload = mapOf(
                         "userId" to userId,
-                        "credits" to DEFAULT_STARTER_CREDITS,
+                        "credits" to 0,
                         "isSubscribed" to false,
                         "totalInvoiced" to 0.0,
                         "totalInvoicedCents" to 0L,
                         "invoiceCount" to 0,
                         "activeReservationId" to null,
+                        "starterClaimPending" to true,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                     userRef.set(starterPayload).await()
+                    tryClaimStarterCredits()
                 } else {
+                    // A previous claim failed transiently (the server removes the marker once settled):
+                    // retry once per initialization. The server is idempotent and never grants twice.
+                    if (doc.getBoolean("starterClaimPending") == true) {
+                        tryClaimStarterCredits()
+                    }
                     // Recover orphaned reservation left behind if app was killed mid-AI-scan
                     val orphanResId = doc.getString("activeReservationId")
                     if (!orphanResId.isNullOrBlank()) {
@@ -245,7 +255,7 @@ class InvoiceRepository(
                 }
 
                 val refreshed = userRef.get().await()
-                val credits = refreshed.getLong("credits")?.toInt() ?: DEFAULT_STARTER_CREDITS
+                val credits = refreshed.getLong("credits")?.toInt() ?: 0
                 val isSubscribed = refreshed.getBoolean("isSubscribed") ?: false
                 val totalCents = refreshed.getLong("totalInvoicedCents")
                     ?: SlovakFinanceUtils.doubleToCents(refreshed.getDouble("totalInvoiced") ?: 0.0)
@@ -279,13 +289,25 @@ class InvoiceRepository(
             userStatsDao.insertUserStats(
                 UserStatsEntity(
                     userId = userId,
-                    credits = DEFAULT_STARTER_CREDITS,
+                    // Only local demo users get local starter credits; cloud accounts wait for the server.
+                    credits = if (userId.startsWith("demo_")) DEFAULT_STARTER_CREDITS else 0,
                     isSubscribed = false,
                     totalInvoiced = 0.0,
                     totalInvoicedCents = 0L,
                     invoiceCount = 0
                 )
             )
+        }
+    }
+
+    /** One attempt, no loop. Failure leaves the profile at its current credits and the claim pending. */
+    private suspend fun tryClaimStarterCredits() {
+        try {
+            starterCreditsClaimer.claim()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Starter credits claim failed; will retry on next initialization.", e)
         }
     }
 
@@ -326,7 +348,7 @@ class InvoiceRepository(
                 return@addSnapshotListener
             }
             if (snap != null && snap.exists()) {
-                val credits = snap.getLong("credits")?.toInt() ?: DEFAULT_STARTER_CREDITS
+                val credits = snap.getLong("credits")?.toInt() ?: 0
                 val isSubscribed = snap.getBoolean("isSubscribed") ?: false
                 val totalCents = snap.getLong("totalInvoicedCents")
                     ?: SlovakFinanceUtils.doubleToCents(snap.getDouble("totalInvoiced") ?: 0.0)
@@ -669,6 +691,25 @@ class InvoiceRepository(
         val uid = targetUid ?: _currentUser.value?.uid ?: firebaseAuth?.currentUser?.uid
             ?: return@withContext Result.failure(IllegalStateException("Žiadny prihlásený účet na vymazanie."))
 
+        // A non-demo account lives in the cloud. If we cannot reach it as that signed-in user,
+        // fail before touching local data instead of reporting a deletion that never happened.
+        if (!uid.startsWith("demo_") &&
+            !(isFirebaseReady && firestoreDb != null && firebaseAuth?.currentUser?.uid == uid)
+        ) {
+            return@withContext Result.failure(
+                IllegalStateException("Cloudový účet sa nepodarilo overiť. Prihláste sa znova a skúste vymazanie zopakovať.")
+            )
+        }
+
+        // Firebase Auth refuses delete() when the last sign-in is older than ~5 minutes. Check that
+        // before touching any data, so a stale session never ends in a half-deleted account.
+        if (!uid.startsWith("demo_")) {
+            val lastSignIn = firebaseAuth?.currentUser?.metadata?.lastSignInTimestamp
+            if (!isRecentLogin(lastSignIn, System.currentTimeMillis())) {
+                return@withContext Result.failure(RecentLoginRequiredException())
+            }
+        }
+
         stopCloudSync()
 
         // 1. Delete archived receipt photos & Room records for uid
@@ -762,3 +803,14 @@ class InvoiceRepository(
         val ALLOWED_CATEGORIES = setOf("Kancelária", "Cestovné", "Služby", "Technika", "Strava", "Iné")
     }
 }
+
+/** Account deletion needs a sign-in younger than Firebase's recent-login limit; nothing was deleted. */
+class RecentLoginRequiredException : IllegalStateException(
+    "Z bezpečnostných dôvodov sa odhláste a znova prihláste cez Google, potom výmaz zopakujte."
+)
+
+/** Firebase requires re-authentication after ~5 minutes; keep a safety margin. */
+internal const val RECENT_LOGIN_WINDOW_MS = 4 * 60 * 1000L
+
+internal fun isRecentLogin(lastSignInMillis: Long?, nowMillis: Long): Boolean =
+    lastSignInMillis != null && lastSignInMillis > 0L && nowMillis - lastSignInMillis in 0..RECENT_LOGIN_WINDOW_MS
