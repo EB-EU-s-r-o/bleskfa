@@ -32,7 +32,7 @@ class PlayBillingManagerTest {
                 else Result.success(BillingVerificationResponse("GRANTED", false, productId, 10, false))
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" }, enableBillingClient = false
+            packageNameProvider = { "com.vorkei.bleskovafaktura" }, enableBillingClient = false
         )
         manager.handleSinglePurchase("blesk_credits_10", "synthetic-retry-purchase", Purchase.PurchaseState.PURCHASED)
         assertTrue(manager.billingState.value is PlayBillingUiState.Error)
@@ -50,7 +50,7 @@ class PlayBillingManagerTest {
             context = context,
             verifier = BillingPurchaseVerifier { _, _, _ -> calls++; error("must not verify") },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" }, enableBillingClient = false
+            packageNameProvider = { "com.vorkei.bleskovafaktura" }, enableBillingClient = false
         )
         manager.handleSinglePurchase("", "synthetic-purchase", Purchase.PurchaseState.PURCHASED)
         assertTrue(manager.billingState.value is PlayBillingUiState.Error)
@@ -79,7 +79,7 @@ class PlayBillingManagerTest {
         val json = """
             {
               "orderId": "GPA.1111-2222-3333-44444",
-              "packageName": "sk.bizagent.bleskovafaktura",
+              "packageName": "com.vorkei.bleskovafaktura",
               "productId": "$productId",
               "purchaseTime": 1763290000000,
               "purchaseState": ${
@@ -114,7 +114,7 @@ class PlayBillingManagerTest {
                 )
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" },
+            packageNameProvider = { "com.vorkei.bleskovafaktura" },
             enableBillingClient = false
         )
 
@@ -128,7 +128,7 @@ class PlayBillingManagerTest {
 
         assertEquals(1, capturedCalls.size)
         assertEquals(
-            Triple("sk.bizagent.bleskovafaktura", "blesk_credits_50", "tok_valid_50_credits_1234"),
+            Triple("com.vorkei.bleskovafaktura", "blesk_credits_50", "tok_valid_50_credits_1234"),
             capturedCalls.first()
         )
         val state = manager.billingState.value
@@ -149,7 +149,7 @@ class PlayBillingManagerTest {
                 error("Verifier must not be called for PENDING state")
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" },
+            packageNameProvider = { "com.vorkei.bleskovafaktura" },
             enableBillingClient = false
         )
 
@@ -176,7 +176,7 @@ class PlayBillingManagerTest {
                 error("Verifier must not be called on cancel")
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" },
+            packageNameProvider = { "com.vorkei.bleskovafaktura" },
             enableBillingClient = false
         )
 
@@ -199,7 +199,7 @@ class PlayBillingManagerTest {
                 Result.failure(IllegalStateException("Nákup je už priradený inému účtu."))
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" },
+            packageNameProvider = { "com.vorkei.bleskovafaktura" },
             enableBillingClient = false
         )
 
@@ -246,7 +246,7 @@ class PlayBillingManagerTest {
                 }
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" },
+            packageNameProvider = { "com.vorkei.bleskovafaktura" },
             enableBillingClient = false
         )
 
@@ -284,7 +284,7 @@ class PlayBillingManagerTest {
                 )
             },
             billingScope = TestScope(testScheduler),
-            packageNameProvider = { "sk.bizagent.bleskovafaktura" },
+            packageNameProvider = { "com.vorkei.bleskovafaktura" },
             enableBillingClient = false
         )
 

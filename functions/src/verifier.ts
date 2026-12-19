@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const EXPECTED_PACKAGE_NAME = "sk.bizagent.bleskovafaktura";
+export const EXPECTED_PACKAGE_NAME = "com.vorkei.bleskovafaktura";
 export const FIRESTORE_DATABASE_ID =
   "ai-studio-android-bleskovf-056698ab-4e20-4c12-b4ec-52ee9d53a81d";
 

@@ -170,7 +170,7 @@ fun DashboardScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.AccountBalanceWallet,
-                            contentDescription = "Predplatné",
+                            contentDescription = "Kredity",
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -228,8 +228,8 @@ fun DashboardScreen(
                 NavigationBarItem(
                     selected = false,
                     onClick = onNavigateToPricing,
-                    icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Predplatné") },
-                    label = { Text("Predplatné") }
+                    icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Kredity") },
+                    label = { Text("Kredity") }
                 )
                 NavigationBarItem(
                     selected = false,
@@ -241,29 +241,13 @@ fun DashboardScreen(
             }
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
+            CameraScanFab(
+                testTag = "fab_scan_invoice",
+                onCapture = {
                     viewModel.shouldAutoLaunchCamera = true
                     onNavigateToScan()
-                },
-                modifier = Modifier
-                    .padding(8.dp)
-                    .testTag("fab_scan_invoice"),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(20.dp),
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FlashOn,
-                    contentDescription = "Skenovať"
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Bleskový Sken",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            }
+                }
+            )
         }
     ) { innerPadding ->
         BoxWithConstraints(
@@ -460,7 +444,7 @@ fun DashboardScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AccountBalanceWallet,
-                                    contentDescription = "Predplatné",
+                                    contentDescription = "Kredity",
                                     tint = MaterialTheme.colorScheme.tertiaryContainer,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -468,7 +452,7 @@ fun DashboardScreen(
 
                             Column {
                                 Text(
-                                    text = "Predplatné",
+                                    text = "Kredity",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -787,7 +771,7 @@ fun DashboardScreen(
                                 text = if (hasActiveFilters) {
                                     "Skúste upraviť vyhľadávací výraz, kategóriu alebo zrušiť aktívne filtre."
                                 } else {
-                                    "Stlačte tlačidlo 'Bleskový Sken' a odfotografujte svoj prvý doklad."
+                                    "Ťuknite na fotoaparát vpravo dole a odfoťte svoj prvý doklad."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

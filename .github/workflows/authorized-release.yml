@@ -1,0 +1,229 @@
+name: Authorized signed release candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_release:
+        description: Confirm that this trusted-branch run may access the protected release environment
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: authorized-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unprivileged-validation:
+    name: Unprivileged tests (no release secrets)
+    runs-on: ubuntu-latest
+    # Historical debug build/test/lint took 19m56s; runner-specific timing remains unverified.
+    timeout-minutes: 45
+    env:
+      CI: "true"
+    steps:
+      - name: Checkout requested revision
+        uses: actions/checkout@v7
+
+      - name: Validate workflow dependencies and local tooling
+        run: |
+          python3 scripts/validate_workflow_deps.py
+          python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+          python3 scripts/check-docs.py
+          bash -n release.sh scripts/android-toolchain.sh scripts/build-local-debug.sh \
+            scripts/firebase-cli.sh scripts/check-16kb.sh scripts/tests/test_release_tooling.sh \
+            scripts/tests/test_wave2c.sh scripts/tests/test_wave2ea.sh
+          bash scripts/tests/test_release_tooling.sh
+          bash scripts/tests/test_wave2c.sh
+          bash scripts/tests/test_wave2ea.sh
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+          run_install: false
+
+      - name: Run backend tests against the locked dependency tree
+        run: ./release.sh backend
+
+      - name: Read authoritative Android Build Tools version
+        id: android_tools
+        run: echo "version=$(bash scripts/android-toolchain.sh version)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-36.1 build-tools;${{ steps.android_tools.outputs.version }} emulator system-images;android-30;google_apis;x86_64
+          log-accepted-android-sdk-licenses: false
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run Firestore/Auth emulator and Android tests
+        env:
+          JAVA_TOOL_OPTIONS: -Xmx512m -XX:ActiveProcessorCount=2
+        run: ./release.sh android
+
+      - name: Record release signing status
+        if: always()
+        run: |
+          echo '**Signed release: NOT RUN in the unprivileged validation job.**' >> "$GITHUB_STEP_SUMMARY"
+          echo 'A successful test job is not release eligibility or publication approval.' >> "$GITHUB_STEP_SUMMARY"
+
+  reject-unapproved-dispatch:
+    if: ${{ (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master') || inputs.confirm_release != true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require trusted branch and explicit confirmation
+        run: |
+          echo 'RELEASE ELIGIBILITY — BLOCKED: dispatch must target main/master and confirm_release must be true.'
+          exit 1
+
+  signed-release:
+    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && inputs.confirm_release == true }}
+    needs: unprivileged-validation
+    runs-on: ubuntu-latest
+    # Historical signed AAB packaging took 51m28s locally; 75m adds margin, not a measured hosted-run SLA.
+    timeout-minutes: 75
+    environment:
+      name: play-release-approval
+    env:
+      KEYSTORE_PATH: ${{ runner.temp }}/blesk-upload.jks
+    steps:
+      - name: Checkout trusted branch
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.15.0
+          run_install: false
+
+      - name: Read authoritative Android Build Tools version
+        id: android_tools
+        run: echo "version=$(bash scripts/android-toolchain.sh version)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-36.1 build-tools;${{ steps.android_tools.outputs.version }}
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install pinned Bundletool without release secrets
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^android\.bundletoolVersion=//p' gradle.properties)"
+          digest="$(sed -n 's/^android\.bundletoolSha256=//p' gradle.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
+          jar="$RUNNER_TEMP/bundletool-all-$version.jar"
+          curl --fail --location --silent --show-error \
+            "https://github.com/google/bundletool/releases/download/$version/bundletool-all-$version.jar" \
+            --output "$jar"
+          printf '%s  %s\n' "$digest" "$jar" | sha256sum --check
+          java -jar "$jar" version | grep -Fx "$version"
+          echo "BUNDLETOOL_JAR=$jar" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install existing signing material and Firebase client configuration
+        id: signing_material
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$UPLOAD_KEYSTORE_BASE64" || -z "$GOOGLE_SERVICES_JSON" ]]; then
+            echo '::error::Existing upload keystore and Firebase client configuration are required.'
+            echo 'validation_status=1' >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          value = os.environ["GOOGLE_SERVICES_JSON"]
+          with open(Path("app/google-services.json"), "x", opener=lambda name, flags: os.open(name, flags, 0o600)) as output:
+              output.write(value)
+          PY
+
+      - name: Check release eligibility and build signed candidate
+        id: release_gate
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$STORE_PASSWORD" && -n "$KEY_PASSWORD" ]] || {
+            echo '::error::Signing passwords are required.'
+            echo 'validation_status=1' >> "$GITHUB_OUTPUT"
+            exit 1
+          }
+          set +e
+          ./release.sh release-check
+          status=$?
+          if [[ "$status" -eq 0 ]]; then
+            ./release.sh release-artifacts
+            status=$?
+          fi
+          set -e
+          echo "validation_status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Upload NOT VERIFIED candidate for internal Play validation
+        if: ${{ always() && steps.release_gate.outputs.validation_status == '2' && hashFiles('app/build/outputs/bundle/release/app-release.aab') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bleskova-faktura-not-verified-candidate
+          path: |
+            app/build/outputs/bundle/release/app-release.aab
+            app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Report release gate status
+        if: always()
+        env:
+          VALIDATION_STATUS: ${{ steps.release_gate.outputs.validation_status || steps.signing_material.outputs.validation_status }}
+        run: |
+          case "$VALIDATION_STATUS" in
+            0) echo 'RELEASE ELIGIBILITY — APPROVED FOR LOCAL BUILD ONLY; PUBLICATION NOT APPROVED.' >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo '**RELEASE ELIGIBILITY — BLOCKED/FAIL.** Candidate is not approved.' >> "$GITHUB_STEP_SUMMARY" ;;
+            2) echo '**RELEASE ELIGIBILITY — NOT VERIFIED.** Candidate artifact, if uploaded, is only for a separately approved internal Play validation. This workflow run remains failed.' >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo '**RELEASE ELIGIBILITY — NOT RUN.** Required release gate did not execute.' >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
+      - name: Remove temporary signing and Firebase files
+        if: always()
+        run: rm -f "$KEYSTORE_PATH" app/google-services.json

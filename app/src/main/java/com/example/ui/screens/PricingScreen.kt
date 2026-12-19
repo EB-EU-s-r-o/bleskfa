@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,8 +58,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.BuildConfig
 import com.example.data.BillingProduct
 import com.example.data.PlayBillingUiState
 import com.example.ui.InvoiceViewModel
@@ -67,7 +70,9 @@ import com.example.ui.InvoiceViewModel
 @Composable
 fun PricingScreen(
     viewModel: InvoiceViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToScan: () -> Unit = {},
+    subscriptionsEnabled: Boolean = BuildConfig.SUBSCRIPTIONS_ENABLED
 ) {
     BackHandler { onNavigateBack() }
 
@@ -86,9 +91,17 @@ fun PricingScreen(
             .fillMaxSize()
             .testTag("pricing_screen"),
         containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            CameraScanFab(
+                onCapture = {
+                    viewModel.shouldAutoLaunchCamera = true
+                    onNavigateToScan()
+                }
+            )
+        },
         topBar = {
             TopAppBar(
-                title = { Text("Predplatné a Kredity", fontWeight = FontWeight.Bold) },
+                title = { Text("Kredity", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
@@ -120,7 +133,7 @@ fun PricingScreen(
                     .fillMaxSize()
                     .padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
-                contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp)
+                contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp)
             ) {
                 item {
                     Column(
@@ -136,7 +149,7 @@ fun PricingScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Star,
-                                contentDescription = "Premium",
+                                contentDescription = "Kredity",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -150,7 +163,7 @@ fun PricingScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Nákupy a predplatné spracúva Google Play Billing s overením nároku na serveri.",
+                            text = "Nákupy spracúva Google Play Billing s overením nároku na serveri.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center
@@ -197,8 +210,8 @@ fun PricingScreen(
                     }
                 }
 
-                // Subscription Card
-                item {
+                // Subscription Card (hidden in builds without subscriptions, gate G1)
+                if (subscriptionsEnabled) item {
                     Text(
                         text = "Predplatné (Google Play)",
                         style = MaterialTheme.typography.labelMedium.copy(
@@ -213,7 +226,7 @@ fun PricingScreen(
                     val outlineColor = MaterialTheme.colorScheme.outline
 
                     val subPriceLabel = catalogPrices[BillingProduct.PREMIUM_MONTHLY.productId]
-                        ?: BillingProduct.PREMIUM_MONTHLY.fallbackPrice
+                        ?: PRICE_LOADING_LABEL
 
                     Card(
                         modifier = Modifier
@@ -284,7 +297,18 @@ fun PricingScreen(
                                 BenefitRow(text = "Export mesačných PDF reportov pre účtovníka")
                             }
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                text = "Predplatné sa automaticky obnovuje každý mesiac za uvedenú cenu, kým ho nezrušíte. " +
+                                    "Zrušiť ho môžete kedykoľvek v Google Play → Platby a predplatné → Predplatné; " +
+                                    "prístup zostane do konca zaplateného obdobia.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("subscription_terms")
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             if (userStats.isSubscribed) {
                                 OutlinedButton(
@@ -342,7 +366,7 @@ fun PricingScreen(
                         CreditPackageRow(
                             title = BillingProduct.CREDITS_10.fallbackTitle,
                             price = catalogPrices[BillingProduct.CREDITS_10.productId]
-                                ?: BillingProduct.CREDITS_10.fallbackPrice,
+                                ?: PRICE_LOADING_LABEL,
                             badgeText = "Štartovací",
                             badgeColor = MaterialTheme.colorScheme.secondary,
                             badgeTextColor = MaterialTheme.colorScheme.onSecondary,
@@ -353,7 +377,7 @@ fun PricingScreen(
                         CreditPackageRow(
                             title = BillingProduct.CREDITS_50.fallbackTitle,
                             price = catalogPrices[BillingProduct.CREDITS_50.productId]
-                                ?: BillingProduct.CREDITS_50.fallbackPrice,
+                                ?: PRICE_LOADING_LABEL,
                             badgeText = "Najobľúbenejší",
                             badgeColor = MaterialTheme.colorScheme.primary,
                             badgeTextColor = MaterialTheme.colorScheme.onPrimary,
@@ -364,7 +388,7 @@ fun PricingScreen(
                         CreditPackageRow(
                             title = BillingProduct.CREDITS_100.fallbackTitle,
                             price = catalogPrices[BillingProduct.CREDITS_100.productId]
-                                ?: BillingProduct.CREDITS_100.fallbackPrice,
+                                ?: PRICE_LOADING_LABEL,
                             badgeText = "Ekonomický",
                             badgeColor = MaterialTheme.colorScheme.primaryContainer,
                             badgeTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -564,30 +588,44 @@ fun CreditPackageRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = badgeText,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = badgeTextColor,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(badgeColor)
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = badgeTextColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(badgeColor)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = price,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = if (price == PRICE_LOADING_LABEL) {
+                        MaterialTheme.typography.bodyMedium
+                    } else {
+                        MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
+                    },
+                    color = if (price == PRICE_LOADING_LABEL) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+
+            Spacer(modifier = Modifier.width(12.dp))
 
             Button(
                 onClick = onBuy,
@@ -598,10 +636,13 @@ fun CreditPackageRow(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .widthIn(min = 112.dp)
                     .testTag("buy_button_$testTag")
             ) {
-                Text("Zakúpiť", fontWeight = FontWeight.Bold)
+                Text("Zakúpiť", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
 }
+
+private const val PRICE_LOADING_LABEL = "Cena sa načítava…"

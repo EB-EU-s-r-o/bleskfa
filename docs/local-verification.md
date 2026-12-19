@@ -16,7 +16,7 @@ a [Gradle wrapperom](../gradle/wrapper/gradle-wrapper.properties).
 | Node.js | 22 |
 | pnpm | 12.15.0 |
 | Gradle | 9.3.1 cez `./gradlew` |
-| Android SDK | `platform-tools`, `platforms;android-36.1`, `build-tools;36.0.0` |
+| Android SDK | `platform-tools`, `platforms;android-36.1`, Build Tools version from `gradle.properties` |
 | Firebase CLI pre testy | `firebase-tools@15.36.0` cez `pnpm dlx` |
 
 Pred začatím over `git status --short`, aktuálnu vetvu a bežiace buildy. Rozpracované
@@ -41,11 +41,15 @@ Z koreňa repozitára:
 ```sh
 python3 scripts/check-docs.py
 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-bash -n scripts/build-local-debug.sh
+bash -n scripts/build-local-debug.sh scripts/android-toolchain.sh scripts/check-16kb.sh scripts/tests/test_wave2c.sh
+bash scripts/tests/test_wave2c.sh
 ```
 
 Kontrola dokumentácie používa iba Python štandardnú knižnicu; overuje lokálne
 odkazy a fragmenty bez siete. Tieto kontroly nenahrádzajú build ani runtime smoke.
+`scripts/android-toolchain.sh version` vypíše jedinú nakonfigurovanú verziu a
+`scripts/android-toolchain.sh check` vyžaduje presne túto dostupnú revíziu; skripty
+nesmú automaticky vybrať novšiu SDK podverziu.
 
 ## Kategórie automatizovaných testov
 
@@ -76,12 +80,14 @@ Príkazy spúšťaj z koreňa repozitára:
 ```sh
 pnpm --dir functions install --frozen-lockfile --ignore-scripts --registry=https://registry.npmjs.org/
 pnpm --dir functions test
-pnpm dlx firebase-tools@15.36.0 emulators:exec \
+bash scripts/firebase-cli.sh emulators:exec \
   --only firestore,auth --project demo-no-project --config firebase.json --non-interactive \
-  './gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --continue --no-daemon --max-workers=1 --no-parallel --console=plain'
+  'pnpm --dir functions test:rules && ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --continue --no-daemon --max-workers=1 --no-parallel --console=plain'
 ./gradlew :app:compileReleaseKotlin :app:lintRelease \
   --no-daemon --max-workers=1 --no-parallel --console=plain
 ```
+
+`InvoiceRepositoryRuleTest` contains 9 Auth/Firestore-emulator integration tests and exercises Room persistence; `FirestoreEmulatorIsolationTest` adds 2 Firebase-app isolation tests. Other Android tests use local unit/Robolectric fixtures; the backend verifier tests use fakes rather than live Play or Firebase services. Previous full Gradle test-task attempts exceeded the 10-minute limit before completing (11m33s and 11m56s were observed). The latest debug build/test/lint command completed in 19m56s with 245 tests and no failures; the `Test` task now has a 20-minute limit. Independent operation limits are 8 seconds for ordinary repository calls, 20 seconds for `initializeUserStats` (which includes Room persistence), 15 seconds total for the Auth sign-in/create helper, and 4 seconds for flow waits.
 
 Explicitný registry obíde prípadné nefunkčné lokálne zrkadlo bez zmeny globálnej
 konfigurácie pnpm. Lockfile zostáva zmrazený.
@@ -133,7 +139,7 @@ Po dokončení jediného buildu a po pripojení zariadenia alebo spustení jedn�
 sha256sum app/build/outputs/apk/debug/app-debug.apk
 adb devices
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n sk.bizagent.bleskovafaktura/com.example.MainActivity
+adb shell am start -n com.vorkei.bleskovafaktura/com.example.MainActivity
 ```
 
 Pri chybe podpisu aplikáciu automaticky neodinštaluj: tým by sa mohli stratiť
@@ -143,7 +149,7 @@ nainštalovanej aplikácie over zo skutočného zariadenia, nie iba z názvu APK
 ## Živé Firebase a Appetize
 
 `app/google-services.json` je zámerne ignorovaný. Konfigurácia musí patriť aplikácii
-`sk.bizagent.bleskovafaktura` v projekte `gen-lang-client-0115180408`.
+`com.vorkei.bleskovafaktura` v projekte `gen-lang-client-0115180408`.
 Debug používa `DebugAppCheckProviderFactory`; release používa Play Integrity.
 Postup diagnostiky a súkromnej registrácie konkrétnej inštalácie je v
 [Firebase návode](firebase-and-troubleshooting.md).
@@ -183,3 +189,23 @@ adb -e shell svc data disable
 Report je v artefakte `bleskova-faktura-native-ocr-reports`. Bez dostupného zariadenia
 alebo pri preskočenom/zlyhanom jobe je natívne rozpoznanie NOT VERIFIED.
 Obmedzenia a spracovanie dát sú v [OCR architektúre](architecture.md#lokalne-ocr).
+
+## Poznámka k JDK (14. 12. 2026)
+
+`/usr/lib/jvm/java-25-openjdk` je na tomto stroji iba JRE bez `javac`; Gradle
+s ním zlyhá pri `compileDebugUnitTestJavaWithJavac`. Lokálny build použil
+Android Studio JBR 25 (`javac` prítomné). CI konfigurácia je JDK 21 a JDK 21
+lokálne overené nebolo.
+
+## Emulátor a smoke test (15. 12. 2026)
+- AVD `BF_API30` (Android 30, google_apis, x86_64): nenabootovaný. Dva štarty kolidovali (duplicitný AVD), QEMU zanikol bez dôkazu o príčine. Stav: NOT VERIFIED.
+- AVD `BF_Stock` (Android 36.1, google_apis_playstore, x86_64): `-gpu swiftshader` pád (exit 139), `-gpu off` bez bootu, ADB `unauthorized` (dialóg na potvrdenie USB debuggingu sa neobjavil alebo nebol potvrdený). Stav: NOT VERIFIED.
+- Žiadny emulátor ani QEMU proces po ukončení nebeží. Lock súbory v `~/.android/avd` neboli mazané.
+- App smoke test sa nespúšťal. Najprv treba dokázať presmerovanie Firebase na `demo-no-project`, lebo `google-services.json` smeruje na produkčný projekt.
+
+### Aktualizácia: boot BF_API30 (15. 12. 2026, 20:55–20:58)
+- `BF_API30` nabootoval: `-gpu angle_indirect -no-window -no-audio -no-snapshot-load -no-boot-anim`, Android 11 (API 30), `sys.boot_completed=1`. Stav: VERIFIED (iba boot).
+- `-gpu swiftshader_indirect` skončil pádom QEMU (exit 139) aj na tomto AVD. `unauthorized` v ADB sa neobjavil.
+- Po teste nebeží žiadny QEMU ani emulátor, v `adb devices` ostalo len fyzické zariadenie.
+- Appka sa na emulátor neinštalovala. Smoke test na emulátore zostáva BLOCKED (produkčný `google-services.json`, v `app/src/main` nie je `useEmulator`). Smoke test sa robí ručne na fyzickom Samsungu.
+- Monitor bootu sleduje PID vlastného procesu, nie názov procesu (predchádzajúce falošné `QEMU_GONE` boli chybou monitora).

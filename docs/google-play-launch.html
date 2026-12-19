@@ -1,0 +1,1486 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f6f2">
+  <title>Blesková Faktúra · produktový a release dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f8f6f2;
+      --white: #fffdfa;
+      --ink: #201831;
+      --muted: #5d556c;
+      --line: #dfd8e4;
+      --purple: #50349b;
+      --plum: #21133d;
+      --lilac: #e8dfff;
+      --yellow: #ffd777;
+      --gold-ink: #684701;
+      --gold-wash: #fff1cc;
+      --green: #205344;
+      --green-wash: #e6f0e9;
+      --red: #8c2f1f;
+      --red-wash: #fbe9e7;
+      --width: 760px;
+      --gutter: clamp(18px, 5vw, 44px);
+      --ease: cubic-bezier(.16, 1, .3, 1);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    a { color: var(--purple); text-underline-offset: .2em; }
+    a:focus-visible, summary:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--purple);
+      outline-offset: 3px;
+    }
+
+    .shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; }
+    .frame { width: min(100%, var(--width)); margin-inline: auto; padding-inline: var(--gutter); }
+    .top { border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+    .top .frame { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 59px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; white-space: nowrap; }
+    .brand-mark { position: relative; width: 33px; height: 33px; border-radius: 10px; background: var(--plum); flex: none; }
+    .brand-mark::before {
+      content: ""; position: absolute; inset: 7px 9px; background: var(--yellow);
+      clip-path: polygon(54% 0, 100% 0, 71% 41%, 98% 41%, 27% 100%, 41% 56%, 7% 56%);
+    }
+    .edition { color: var(--muted); font-size: .74rem; font-weight: 700; white-space: nowrap; }
+
+    main { overflow-y: auto; overscroll-behavior-y: contain; scroll-behavior: smooth; }
+    section, article { scroll-margin-top: 16px; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { text-wrap: balance; }
+    h1 { max-width: 620px; font-size: clamp(2.4rem, 9vw, 4.4rem); line-height: 1; letter-spacing: -.055em; }
+    h2 { font-size: clamp(1.9rem, 7vw, 2.9rem); line-height: 1.04; letter-spacing: -.045em; }
+    h3 { font-size: 1.18rem; line-height: 1.2; letter-spacing: -.02em; }
+    h4 { margin: 0; font-size: .95rem; letter-spacing: -.01em; }
+    p, li { line-height: 1.5; }
+    code { font-size: .88em; overflow-wrap: anywhere; }
+    .kicker { color: var(--purple); font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .lead { margin-top: 14px; color: var(--muted); font-size: 1.03rem; max-width: 38em; }
+    .hero { padding-block: clamp(24px, 5dvh, 48px) 34px; }
+    .hero h1 { margin-top: 10px; }
+    .hero h1 span { color: var(--purple); }
+
+    .ticket { position: relative; isolation: isolate; overflow: hidden; margin-top: 22px; padding: 20px; border-radius: 24px; background: var(--plum); color: var(--white); }
+    .ticket::before {
+      content: ""; position: absolute; z-index: -1; inset: 0;
+      background:
+        repeating-linear-gradient(90deg, transparent 0 29px, rgb(232 223 255 / .09) 29px 30px),
+        repeating-linear-gradient(0deg, transparent 0 29px, rgb(232 223 255 / .09) 29px 30px),
+        radial-gradient(ellipse at 90% 10%, #4a297d 0, transparent 62%);
+      mask-image: linear-gradient(125deg, transparent, var(--white));
+    }
+    .ticket-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .ticket small { color: var(--lilac); font-size: .74rem; font-weight: 700; }
+    .ticket strong { display: block; margin-top: 3px; font-size: clamp(1.6rem, 6vw, 2.4rem); line-height: 1.05; letter-spacing: -.045em; }
+    .status { border-radius: 100px; padding: 5px 11px; background: var(--yellow); color: var(--plum); font-size: .7rem; font-weight: 800; white-space: nowrap; }
+    .route { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 20px 0 0; padding: 0; list-style: none; }
+    .route li { position: relative; padding-top: 15px; border-top: 1px solid var(--lilac); color: var(--lilac); font-size: .74rem; font-weight: 700; line-height: 1.25; }
+    .route li::before { content: ""; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; background: var(--lilac); border-radius: 50%; }
+    .route li:first-child::before { background: var(--yellow); }
+
+    .brief { margin-top: 16px; border-bottom: 1px solid var(--line); }
+    .brief div { display: grid; grid-template-columns: minmax(94px, 28%) 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .brief dt { font-size: .8rem; font-weight: 800; }
+    .brief dd { margin: 0; color: var(--muted); font-size: .87rem; line-height: 1.4; }
+    .jump { display: inline-flex; min-height: 44px; align-items: center; gap: 10px; margin-top: 6px; font-weight: 800; }
+
+    .chapter { padding-block: 38px 40px; border-top: 1px solid var(--line); }
+    .chapter h2 { margin-top: 7px; }
+    .chapter h3 + h3, .chapter p + h3 { margin-top: 18px; }
+
+    .card { min-width: 0; border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: var(--white); }
+    .card h3 { margin-top: 4px; }
+    .card p, .panel p { margin-top: 9px; }
+    .card ul, .panel ul { margin: 10px 0 0; padding-left: 1.1rem; }
+    .card li + li, .panel li + li { margin-top: 7px; }
+    .cards { display: grid; gap: 12px; margin-top: 18px; }
+    .panel { padding: 16px; border-radius: 17px; margin-top: 16px; background: var(--lilac); }
+    .panel.gold { background: var(--gold-wash); }
+    .panel.green { background: var(--green-wash); }
+    .panel.red { background: var(--red-wash); }
+    .panel.gold h3 { color: var(--gold-ink); }
+    .panel.green h3 { color: var(--green); }
+    .panel.red h3 { color: var(--red); }
+
+    .stat-grid { display: grid; gap: 10px; margin-top: 18px; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+    .stat { border: 1px solid var(--line); border-radius: 15px; background: var(--white); padding: 13px; }
+    .stat b { display: block; font-size: 1.45rem; letter-spacing: -.03em; line-height: 1.1; }
+    .stat small { display: block; margin-top: 4px; color: var(--muted); font-size: .74rem; font-weight: 700; line-height: 1.3; }
+
+    .badge { display: inline-flex; align-items: center; border-radius: 100px; padding: 3px 9px; font-size: .66rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+    .badge.impl { background: var(--green-wash); color: var(--green); }
+    .badge.local { background: var(--lilac); color: var(--purple); }
+    .badge.nv { background: var(--gold-wash); color: var(--gold-ink); }
+    .badge.block { background: var(--red-wash); color: var(--red); }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+    .table-wrap { overflow-x: auto; margin-top: 16px; -webkit-overflow-scrolling: touch; }
+    table.matrix { width: 100%; min-width: 600px; border-collapse: collapse; font-size: .82rem; }
+    table.matrix th, table.matrix td { padding: 8px 9px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+    table.matrix th { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    table.matrix tbody tr td:first-child { font-weight: 700; }
+
+    .stack { display: grid; gap: 12px; margin-top: 16px; }
+    .blocker { border-left: 3px solid var(--red); }
+    .blocker dl { display: grid; grid-template-columns: 92px 1fr; gap: 5px 10px; margin: 10px 0 0; font-size: .83rem; }
+    .blocker dt { color: var(--muted); font-weight: 800; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+    .blocker dd { margin: 0; }
+
+    .note { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px dashed var(--line); font-size: .84rem; color: var(--muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+    .timeline { margin: 24px 0 0; padding: 0; list-style: none; }
+    .timeline > li { position: relative; margin-left: 7px; padding: 0 0 18px 20px; border-left: 1px solid var(--line); }
+    .timeline > li:last-child { padding-bottom: 0; }
+    .timeline > li::before { content: ""; position: absolute; left: -6px; top: 21px; width: 11px; height: 11px; border-radius: 50%; background: var(--purple); box-shadow: 0 0 0 4px var(--paper); }
+    .date { font-size: .74rem; font-weight: 800; color: var(--purple); letter-spacing: .04em; }
+
+    .materials { display: grid; gap: 12px; margin-top: 20px; }
+    details { border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+    summary { padding: 14px 16px; min-height: 48px; cursor: pointer; font-weight: 800; }
+    summary::marker { color: var(--purple); }
+    .detail { padding: 0 16px 16px; }
+    .detail p + p, .detail p + div, .detail div + div { margin-top: 10px; }
+    .field { padding: 12px; border-radius: 12px; background: var(--paper); }
+    .field strong { display: block; margin-bottom: 5px; font-size: .78rem; color: var(--purple); }
+    .shot-list { padding-left: 1.3rem; margin: 12px 0; }
+    .shot-list li { padding-left: 4px; margin-bottom: 6px; }
+    .shot-list li::marker { color: var(--purple); font-weight: 800; }
+    .artwork { display: grid; gap: 10px; margin-top: 12px; }
+    .artwork a, .download {
+      display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px;
+      border: 1px solid var(--line); border-radius: 12px; font-size: .86rem; font-weight: 700;
+    }
+    .artwork img { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: var(--paper); }
+    .artwork small { display: block; color: var(--muted); }
+    .download { margin-top: 12px; padding-inline: 12px; }
+    .qa-list { padding-left: 1.15rem; }
+    .qa-list li + li { margin-top: 6px; }
+
+    .refs { color: var(--muted); font-size: .79rem; margin-top: 10px; }
+    .refs a { display: inline-block; margin-right: .7em; }
+
+    .task {
+      display: flex; gap: 10px; align-items: flex-start; min-height: 44px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+      font-weight: 750; font-size: .85rem; line-height: 1.35; cursor: pointer;
+    }
+    .task input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--purple); }
+    .task input:checked + span { color: var(--green); }
+    .progress { display: flex; gap: 10px; align-items: center; margin-top: 16px; color: var(--muted); font-size: .84rem; }
+    progress { width: 90px; height: 9px; accent-color: var(--purple); }
+    [hidden] { display: none !important; }
+
+    .bottom { border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+    .bottom .frame { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 2px; padding-block: 6px; }
+    .bottom a {
+      display: flex; align-items: center; justify-content: center; min-height: 44px;
+      border-radius: 10px; color: var(--muted); font-size: .7rem; font-weight: 800;
+      text-decoration: none; transition: color .2s var(--ease), background-color .2s var(--ease);
+    }
+    .bottom a[aria-current="location"] { background: var(--lilac); color: var(--purple); }
+
+    .prompt pre {
+      margin: 10px 0 0; padding: 12px; border-radius: 12px; background: var(--paper);
+      font: .78rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto;
+    }
+    .copy {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px;
+      border: 1px solid var(--line); border-radius: 999px; background: var(--white);
+      color: var(--ink); font: 800 .8rem/1 inherit; cursor: pointer;
+    }
+    .copy[data-done="1"] { border-color: var(--green); color: var(--green); }
+
+    @media (min-width: 680px) {
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ticket { padding: 24px; }
+      .card { padding: 19px 20px; }
+      .artwork { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stack.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 480px) {
+      .edition { display: none; }
+    }
+
+    @media (max-width: 360px) {
+      .brief div { grid-template-columns: 84px 1fr; }
+      .blocker dl { grid-template-columns: 1fr; gap: 2px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      main { scroll-behavior: auto; }
+      .bottom a { transition: none; }
+    }
+
+    @media print {
+      .shell { display: block; height: auto; }
+      main { overflow: visible; }
+      .bottom { display: none; }
+      .card, .ticket, .panel { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="frame">
+        <a class="brand" href="#prehlad"><span class="brand-mark" aria-hidden="true"></span>Blesková Faktúra</a>
+        <span class="edition">Produkt · release · 12. 12. 2026</span>
+      </div>
+    </header>
+
+    <main id="story" tabindex="0" aria-label="Produktový a release dashboard">
+      <section class="hero frame" id="prehlad" aria-labelledby="titul">
+        <p class="kicker">Produktový a release dashboard · Slovensko</p>
+        <h1 id="titul">Blesková Faktúra<br><span>od dokladu po prehľad</span></h1>
+        <p class="lead">Mobilná evidencia dokladov a výdavkov pre slovenských živnostníkov. Odfotíte bloček, aplikácia ho prečíta, vy skontrolujete údaje a prehľad máte hotový. Tento dokument je jeden zdroj pravdy o produkte, stave kódu a blokéroch vydania na Google Play.</p>
+
+        <div class="ticket">
+          <div class="ticket-head">
+            <div><small>Cieľ</small><strong>Google Play · prvé vydanie</strong></div>
+            <span class="status">NOT RELEASABLE · 32,5/100</span>
+          </div>
+          <ol class="route" aria-label="Kritická cesta vydania">
+            <li>Potvrdiť identitu balíka</li>
+            <li>Zjednotiť podpis a Firebase</li>
+            <li>Signed AAB → Play test</li>
+          </ol>
+        </div>
+
+        <dl class="brief">
+          <div><dt>Aplikácia</dt><dd>Kotlin + Jetpack Compose, <code>minSdk 24</code>, <code>targetSdk 36</code>, <code>versionCode 2</code> / <code>versionName 1.1</code>. Päť obrazoviek, Room + Firestore, ML Kit OCR, Firebase AI Logic, Play Billing 8, PDF export.</dd></div>
+          <div><dt>Balík</dt><dd><code>com.vorkei.bleskovafaktura</code> — rozhodnutie vlastníka z 12. 12. 2026. Pracovný strom, backend verifikátor, CI, <code>release.sh</code> a dokumentácia sú na tento balík zladené. Legacy <code>sk.bizagent.bleskovafaktura</code> zostáva len ako porovnávací build z <code>main</code> (commit <code>bee999f</code>). Identita v Play Console je stále <strong>NOT VERIFIED</strong>.</dd></div>
+          <div><dt>Ide hneď</dt><dd>Čítanie kódu, testy, podpísaný lokálny AAB, podklady karty, grafika a právne texty.</dd></div>
+          <div><dt>Drží vydanie</dt><dd>Identita balíka v Play Console, podpisová identita (reset upload kľúča), Firebase OAuth klient, reálne zariadenie a rozpočet na cloud.</dd></div>
+        </dl>
+
+        <div class="stat-grid">
+          <div class="stat"><b>8 965</b><small>riadkov Kotlin v main</small></div>
+          <div class="stat"><b>169</b><small>testovacích metód</small></div>
+          <div class="stat"><b>27,4 MB</b><small>AAB podpísaný 12. 12.</small></div>
+          <div class="stat"><b>14</b><small>backendových testov</small></div>
+        </div>
+
+        <a class="jump" href="#produkt">Prejsť na produkt <span aria-hidden="true">↓</span></a>
+      </section>
+
+      <section class="chapter" id="produkt" aria-labelledby="produkt-titul">
+        <div class="frame">
+          <p class="kicker">Čo to je, prečo to existuje, pre koho</p>
+          <h2 id="produkt-titul">Produkt a jeho hodnota</h2>
+          <p class="lead">Živnostník dostane bloček alebo faktúru, musí ju opísať do zošita či Excelu, vytriediť a na konci mesiaca poskladať podklady pre účtovníčku. Blesková Faktúra tento cyklus skracuje na odfotenie, kontrolu a uloženie.</p>
+
+          <div class="panel green">
+            <h3>Hlavná hodnota</h3>
+            <p><strong>„Od odfotenia dokladu po prehľad výdavkov za niekoľko okamihov.“</strong> Aplikácia prečíta doklad lokálne alebo cez AI, ponúkne polia na kontrolu, uloží záznam a zobrazí sumy, nezaplatené faktúry a export do PDF.</p>
+          </div>
+
+          <div class="cards">
+            <article class="card">
+              <p class="date">Pilier 1</p>
+              <h3>Smart dokumentový skener</h3>
+              <p>Kamera alebo galéria, lokálne ML Kit OCR bez spotreby kreditov a cloudová AI extrakcia do štruktúrovaných polí. Používateľ vždy vidí a potvrdzuje výsledok.</p>
+            </article>
+            <article class="card">
+              <p class="date">Pilier 2</p>
+              <h3>Prehľad výdavkov</h3>
+              <p>Digitálny register dokladov, súčty za obdobie, nezaplatené a po splatnosti, kategórie, hľadanie a mesačné filtre. Dáta sú lokálne v Room a pri prihlásení aj v Firestore.</p>
+            </article>
+            <article class="card">
+              <p class="date">Pilier 3</p>
+              <h3>Účtovnícky workflow</h3>
+              <p>PDF výkaz za obdobie a zdieľanie cez Android share sheet. Cloudová synchronizácia a pripravené rozhranie pre ďalšie integrácie, ktoré zatiaľ implementované nie sú.</p>
+            </article>
+            <article class="card">
+              <p class="date">Pre koho</p>
+              <h3>Cieľová skupina</h3>
+              <p>Slovenskí živnostníci, freelanceri a malé firmy s jednoduchým tokom výdavkových dokladov. Primárne slovenské prostredie: EUR, slovenské formáty čísel a dátumov, DPH 23 %.</p>
+            </article>
+          </div>
+
+          <div class="panel">
+            <h3>Čo aplikácia dnes dokáže a čo ešte nie</h3>
+            <div class="table-wrap">
+              <table class="matrix">
+                <thead><tr><th>Dokáže</th><th>Nedokáže / nie je súčasťou</th></tr></thead>
+                <tbody>
+                  <tr><td>Odfotiť alebo importovať doklad a prečítať ho lokálne cez ML Kit</td><td>Nie je plnohodnotné podvojné účtovníctvo ani daňové priznanie</td></tr>
+                  <tr><td>Extrahovať polia cez cloudovú AI a nechať ich potvrdiť človekom</td><td>Žiadne bankové napojenie ani automatické párovanie platieb</td></tr>
+                  <tr><td>Viesť register dokladov, kategórie, platby a prehľady</td><td>Žiadne odosielanie e-faktúr cez Peppol — existuje iba ukážka XML</td></tr>
+                  <tr><td>Exportovať prehľad do PDF a zdieľať ho</td><td>Žiadna integrácia na Pohoda, Money S3 ani iné účtovnícke systémy</td></tr>
+                  <tr><td>Kúpiť kredity a predplatné cez Play Billing (implementované, neoverené)</td><td>Žiadne produkčné nákupy, žiadny nasadený backend, rozpočet 0 €</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="refs">Toto je produktový popis, nie právne ani daňové poradenstvo. Aplikácia nenahrádza účtovníka a nerobí automatické daňové rozhodnutia.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="funkcie" aria-labelledby="funkcie-titul">
+        <div class="frame">
+          <p class="kicker">Inventár implementovaných funkcií</p>
+          <h2 id="funkcie-titul">Čo aplikácia obsahuje</h2>
+          <p class="lead">Každý riadok je dohľadateľný v kóde. Stav hovorí, čo je implementované, čo prešlo dnešným lokálnym behom a čo vyžaduje živú službu alebo zariadenie.</p>
+
+          <div class="legend" aria-label="Legenda stavov">
+            <span class="badge impl">IMPLEMENTED</span>
+            <span class="badge local">LOCALLY VERIFIED</span>
+            <span class="badge nv">NOT VERIFIED</span>
+            <span class="badge block">BLOCKED</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Modul</th><th>Implementácia</th><th>Súbor</th><th>Stav</th></tr></thead>
+              <tbody>
+                <tr><td>A · Prihlásenie</td><td>Google Sign-In cez Firebase Authentication</td><td><code>ui/screens/LoginScreen.kt</code>, <code>data/InvoiceRepository.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Demo profil len v debug builde, v release blokovaný</td><td><code>data/InvoiceRepository.kt:153-167</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Odhlásenie a výmaz účtu z nastavení</td><td><code>ui/screens/SettingsScreen.kt</code></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>B · Zachytenie</td><td>Kamera cez systémový <code>TakePicture</code> a <code>FileProvider</code></td><td><code>ui/screens/ScanScreen.kt:188-220</code></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td></td><td>Galéria cez Photo Picker (<code>PickVisualMedia</code>)</td><td><code>ui/screens/ScanScreen.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Náhľad, orientácia z EXIF, bounded decoding</td><td><code>data/ReceiptImageProcessor.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>C · Lokálne OCR</td><td>ML Kit <code>TextRecognition</code> s latin modelom, offline</td><td><code>data/LocalReceiptOcr.kt</code></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td></td><td>Parser EUR, slovenské čísla a dátumy, cudzie meny</td><td><code>data/LocalReceiptParser.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Lokálne čítanie nespotrebúva kredity</td><td><code>ui/InvoiceViewModel.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>D · Cloud AI</td><td>Firebase AI Logic, Gemini, štruktúrovaný JSON podľa schémy</td><td><code>data/InvoiceAiService.kt</code></td><td><span class="badge block">BLOCKED</span></td></tr>
+                <tr><td></td><td>Validácia výstupu, timeout, cancellation, rezervácia a rollback kreditov</td><td><code>ui/InvoiceViewModel.kt</code>, <code>data/InvoiceRepository.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>E · Dáta dokladu</td><td>Dodávateľ, IČO, DIČ, dátumy, suma, mena, DPH, kategória, popis, stav úhrady</td><td><code>data/Model.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>F · Validácia</td><td>Celé centy, normalizácia dátumov, výpočet DPH, neznáma DPH zostáva viditeľná</td><td><code>data/SlovakFinanceUtils.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Kontrola IČO/DIČ je neúplná, DPH sa neodvodzuje automaticky</td><td><code>data/SlovakFinanceUtils.kt</code></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>G · Dashboard</td><td>Súčty výdavkov, počet dokladov, nezaplatené a po splatnosti, kategórie, hľadanie, mesačné filtre</td><td><code>ui/screens/DashboardScreen.kt</code>, <code>DashboardComponents.kt</code>, <code>DashboardSummaryComponents.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>H · Správa dokladov</td><td>Detail, úprava, mazanie, zmena stavu úhrady, kategorizácia</td><td><code>ui/InvoiceViewModel.kt</code>, <code>ui/screens/DashboardScreen.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>I · PDF</td><td>Lokálne generovanie výkazu cez <code>android.graphics.pdf.PdfDocument</code> a zdieľanie cez <code>ACTION_SEND</code></td><td><code>ui/PdfExporter.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>J · Úložisko</td><td>Room databáza pre lokálne doklady a štatistiky</td><td><code>data/LocalDatabase.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Firestore synchronizácia s izoláciou používateľa</td><td><code>data/InvoiceRepository.kt</code>, <code>firestore.rules</code></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>K · Monetizácia</td><td>Play Billing 8, produkty <code>blesk_credits_10/50/100</code> a <code>blesk_premium_monthly</code></td><td><code>data/PlayBillingManager.kt</code>, <code>ui/screens/PricingScreen.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Serverové overenie, idempotencia tokenu, consume INAPP, acknowledge predplatného</td><td><code>functions/src/verifier.ts</code>, <code>functions/src/index.ts</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Reálny nákup, refund, obnova a RTDN proti Play</td><td>—</td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>L · Bezpečnosť</td><td>Firebase App Check, Play Integrity provider pre release</td><td><code>app/build.gradle.kts:108</code>, <code>data/AppCheckInit.kt</code></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td></td><td>Serverová kontrola balíka a vlastníctva, idempotentné tokeny</td><td><code>functions/src/verifier.ts:124-127</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td>M · E-faktúra 2027</td><td>Ukážka OpenPeppol BIS Billing 3.0: čitateľný náhľad a surové XML, offline</td><td><code>ui/screens/EInvoiceExampleEntry.kt</code></td><td><span class="badge impl">IMPLEMENTED</span></td></tr>
+                <tr><td></td><td>Odosielanie e-faktúr cez Peppol</td><td>—</td><td><span class="badge block">NOT IMPLEMENTED</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <h3>Lokálne OCR vs. cloudová AI</h3>
+            <p><strong>Lokálne OCR</strong> beží v telefóne cez ML Kit, funguje bez siete, nespotrebúva kredity a vracia surový text, ktorý parser mení na polia. <strong>Cloudová AI</strong> posiela text do Firebase AI Logic (Gemini) so schémou, vracia štruktúrovaný JSON, vyžaduje prihlásenie, App Check a kredit. Používateľ vidí výsledok vždy ako návrh na kontrolu, nikdy nie ako hotový záznam.</p>
+            <p class="refs">Cloudová AI v EHP vyžaduje platený Cloud Billing, preto je pri rozpočte 0 € označená ako BLOCKED, nie ako hotová funkcia.</p>
+          </div>
+
+          <div class="panel gold">
+            <h3>Kredity a predplatné</h3>
+            <p>Kredity sú jednorazové produkty (<code>blesk_credits_10</code>, <code>50</code>, <code>100</code>), predplatné je <code>blesk_premium_monthly</code>. Klientský kód nikdy nepripisuje kredity sám: pripisuje ich backend až po overení nákupu cez Google Play Developer API, s poradím „najprv Firestore, potom consume“ a s odmietnutím refundovaných nákupov. Produkty v Play Console, ceny a skutočné nákupy nie sú overené.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="obrazovky" aria-labelledby="obrazovky-titul">
+        <div class="frame">
+          <p class="kicker">Päť obrazoviek</p>
+          <h2 id="obrazovky-titul">Ako aplikácia vyzerá a funguje</h2>
+          <p class="lead">Prehľad vychádza zo zdrojového kódu. Reálne snímky zariadenia zatiaľ neexistujú, preto tu nie sú žiadne mockupy vydávané za produkt.</p>
+
+          <div class="cards">
+            <article class="card">
+              <h3>Prihlásenie</h3>
+              <p>Google Sign-In, vysvetlenie rozsahu prístupu a debug-only demo vstup pre lokálne testy. Bez prihlásenia funguje lokálny režim s Room databázou.</p>
+              <p class="refs"><code>ui/screens/LoginScreen.kt</code></p>
+            </article>
+            <article class="card">
+              <h3>Prehľad</h3>
+              <p>Súčet výdavkov, počet dokladov, nezaplatené a po splatnosti, graf kategórií, mesačné filtre, hľadanie a zoznam dokladov s detailom.</p>
+              <p class="refs"><code>ui/screens/DashboardScreen.kt</code></p>
+            </article>
+            <article class="card">
+              <h3>Skenovanie</h3>
+              <p>Kamera alebo galéria, náhľad obrázka, voľba lokálneho OCR alebo cloudovej AI, formulár na kontrolu polí a uloženie dokladu.</p>
+              <p class="refs"><code>ui/screens/ScanScreen.kt</code></p>
+            </article>
+            <article class="card">
+              <h3>Kredity a predplatné</h3>
+              <p>Ponuka balíkov kreditov a mesačného predplatného, stav nákupu vrátane PENDING a obnovy, vysvetlenie, čo kredit spotrebuje.</p>
+              <p class="refs"><code>ui/screens/PricingScreen.kt</code></p>
+            </article>
+            <article class="card">
+              <h3>Nastavenia</h3>
+              <p>Informácie o účte, odhlásenie, výmaz účtu, ukážka e-faktúry 2027, právne odkazy a diagnostika prostredia.</p>
+              <p class="refs"><code>ui/screens/SettingsScreen.kt</code></p>
+            </article>
+            <article class="card">
+              <h3>Grafické podklady</h3>
+              <p>Ikona 512 × 512 a feature graphic 1 024 × 500 sú hotové. Päť reálnych snímok 1 080 × 1 920 z Androidu chýba a musí sa zachytiť pred vydaním.</p>
+              <p class="refs"><code>docs/play-store/</code></p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="stav" aria-labelledby="stav-titul">
+        <div class="frame">
+          <p class="kicker">Stav k 12. 12. 2026</p>
+          <h2 id="stav-titul">Čo je hotové, čo overené a čo nie</h2>
+          <p class="lead">Stav vychádza z tohto pracovného stromu, z kódu a z dnešných behov. Živé konzoly (Play Console, Firebase, Google Payments) sa v tejto relácii neotvárali, preto sú ich polia NOT VERIFIED, nie hotové.</p>
+
+          <div class="legend" aria-label="Legenda stavov">
+            <span class="badge impl">IMPLEMENTED</span>
+            <span class="badge local">LOCALLY VERIFIED</span>
+            <span class="badge nv">NOT VERIFIED</span>
+            <span class="badge block">NOT IMPLEMENTED / BLOCKED</span>
+          </div>
+
+          <h3>Rozdelenie po zladení balíka (12. 12. 2026)</h3>
+          <div class="cards">
+            <article class="panel green">
+              <h3>OVERENÉ</h3>
+              <ul>
+                <li><code>com.vorkei.bleskovafaktura</code> je v zdroji, backend verifikátore, CI a <code>release.sh</code>.</li>
+                <li><code>privacy_policy_url</code> obsahuje živú HTTPS adresu GitHub Pages; test overuje reálny <code>ACTION_VIEW</code> intent na presnú URL.</li>
+                <li>Právne stránky a <code>index.html</code> sú publikované z <code>main:/docs</code>, HTTP 200.</li>
+                <li>Dva debug APK s overeným balíkom a podpisom (sekcia Testovacie APK).</li>
+              </ul>
+            </article>
+
+            <article class="panel gold">
+              <h3>NEOVERENÉ</h3>
+              <ul>
+                <li>Google Sign-In na zariadení — konfigurácia nemá Android OAuth klienta ani registrovaný debug odtlačok.</li>
+                <li>Identita aplikácie v Play Console (existujúci draft, názov, typ účtu).</li>
+                <li>Billing: produkty, ceny, licenční testeri, refund, RTDN.</li>
+                <li>Cloud Functions nie sú nasadené; Gemini v EHP vyžaduje platený Cloud Billing.</li>
+              </ul>
+            </article>
+
+            <article class="panel red">
+              <h3>BLOKOVANÉ</h3>
+              <ul>
+                <li>Podpis: kandidát je evidovaný v <code>scripts/release-signing-config.sh</code>, no nie je schválený; Play App Signing odtlačky chýbajú.</li>
+                <li>Firebase: <code>com.vorkei</code> bez Android OAuth klienta a bez SHA odtlačkov.</li>
+                <li>Rozpočet 0 € — cloud, Functions a produkčné nákupy nie sú povolené.</li>
+                <li>Plná unit test suite nedobehla v limite; zelený je zatiaľ len cielený beh <code>SettingsScreenTest</code>.</li>
+              </ul>
+            </article>
+
+            <article class="panel">
+              <h3>ROZHODNUTIE VLASTNÍKA</h3>
+              <ul>
+                <li>Identita prevádzkovateľa, IČO/sídlo a dátum účinnosti právnych textov (v HTML označené <em>OWNER INPUT REQUIRED</em>).</li>
+                <li>Založiť novú aplikáciu pre <code>com.vorkei…</code>, alebo pokračovať v existujúcom <code>sk.bizagent…</code> liste.</li>
+                <li>Reset upload kľúča v Play Console, ak pôvodný kľúč nie je dostupný.</li>
+                <li>Schválenie commitu balíka <code>com.vorkei…</code> do <code>main</code> (main je stále <code>sk.bizagent…</code>).</li>
+              </ul>
+            </article>
+
+            <article class="panel green">
+              <h3>PRIPRAVENÉ NA ĎALŠÍ KROK</h3>
+              <ul>
+                <li>Podpísaný AAB pre <code>com.vorkei…</code> a dva debug APK na testovanie.</li>
+                <li>Doplnenie Android OAuth klienta a SHA-1/SHA-256 vo Firebase Console.</li>
+                <li>Vytvorenie/overenie aplikácie v Play Console, Data safety a App access.</li>
+                <li>Test na fyzickom zariadení: kamera, OCR, PDF, výmaz účtu.</li>
+              </ul>
+            </article>
+          </div>
+
+          <h3>Identita balíka po vrstvách</h3>
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Vrstva</th><th>Hodnota</th><th>Dôkaz</th><th>Stav</th></tr></thead>
+              <tbody>
+                <tr><td>A · Komitnutý <code>main</code></td><td><code>sk.bizagent.bleskovafaktura</code> (historický stav)</td><td><code>app/build.gradle.kts:18</code> v <code>bee999f</code></td><td><span class="badge impl">VERIFIED</span></td></tr>
+                <tr><td>B · Pracovný strom (primárny)</td><td><code>com.vorkei.bleskovafaktura</code></td><td><code>app/build.gradle.kts:18</code>; backend <code>functions/src/verifier.ts:3</code>, CI <code>.github/workflows/android-ci.yml:73</code> a <code>release.sh</code> zladené 12. 12. 2026</td><td><span class="badge local">VERIFIED</span></td></tr>
+                <tr><td>C · Artefakty</td><td>dva debug APK: <code>com.vorkei…</code> (nový) a <code>sk.bizagent…</code> (porovnávací)</td><td><code>aapt2 dump badging</code>, <code>apksigner verify</code> — viď sekcia Testovacie APK</td><td><span class="badge local">VERIFIED</span></td></tr>
+                <tr><td>D · Firebase</td><td>projekt známy, obidva balíky; <code>com.vorkei</code> bez Android OAuth klienta</td><td><code>google-services.json</code> (SHA-256 <code>ff9b7761…</code>), 4 OAuth klienti len pri <code>sk.bizagent</code></td><td><span class="badge block">INCONSISTENT</span></td></tr>
+                <tr><td>E · Play Console</td><td>neznáme</td><td>konzola nebola dostupná</td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="cards">
+            <article class="panel green">
+              <h3>Implementované a dnes overené</h3>
+              <ul>
+                <li><strong>Backend:</strong> <code>pnpm test</code> vo <code>functions</code> dnes prešiel 14/14 (build + <code>node --test</code>).</li>
+                <li><strong>Release AAB:</strong> 27 452 777 B, <code>versionCode 2</code>, <code>versionName 1.1</code>, <code>minSdk 24</code>, <code>targetSdk 36</code>, podpis overený, SHA-256 <code>77e75e21…bf95771</code>.</li>
+                <li><strong>APK ZIP alignment (historické overenie):</strong> <code>zipalign -c -P 16</code> na universal APK z bundletool → <code>Verification successful</code>; ELF segmenty sú samostatná kontrola.</li>
+                <li><strong>Kód:</strong> 8 965 riadkov Kotlin v <code>main</code>, 5 obrazoviek, Room, ML Kit OCR, Firebase AI Logic, Billing 8, PDF export.</li>
+                <li><strong>Podklady:</strong> ikona 512 × 512, feature graphic 1 024 × 500, cvičný doklad, návrhy zásad a výmazu.</li>
+              </ul>
+            </article>
+
+            <article class="panel">
+              <h3>Lokálne behy dnes</h3>
+              <ul>
+                <li><strong>Kotlin unit testy:</strong> <code>:app:testDebugUnitTest</code> — FAILED: test task vypršal (timeout 10 min) po 33 min; PASSED iba <code>ExampleUnitTest</code> a <code>ExampleRobolectricTest</code>, žiadne assertion zlyhanie.</li>
+                <li><strong>Backend testy:</strong> 14/14 PASS, 12. 12. 2026.</li>
+                <li><strong>Podpis a manifest:</strong> AAB signer zodpovedá lokálnemu kandidátovi v <code>scripts/release-signing-config.sh</code>; Play registrácia nie je overená.</li>
+                <li><strong>Build:</strong> <code>bundleRelease</code> 12. 12., 51 min 28 s, Gradle 9.3.1, JBR 25.</li>
+              </ul>
+            </article>
+
+            <article class="panel gold">
+              <h3>Nie je overené</h3>
+              <ul>
+                <li><strong>Zariadenie:</strong> inštalácia, kamera, Photo Picker, reálne OCR na tlačenom doklade.</li>
+                <li><strong>Google Sign-In:</strong> chýba OAuth klient a debug odtlačok v konfigurácii — na <code>com.vorkei</code> padá na <code>DEVELOPER_ERROR 10</code>.</li>
+                <li><strong>Play Console:</strong> typ účtu, merchant, Trader, Data safety, App access, testovacie tracky.</li>
+                <li><strong>Billing:</strong> produkty, ceny, licenční testeri, refund, obnova, RTDN.</li>
+                <li><strong>Cloud:</strong> Functions nie sú nasadené, Gemini v EHP vyžaduje platený Cloud Billing.</li>
+                <li><strong>Play App Signing:</strong> distribučný certifikát Google neznámy, upload identita nepotvrdená.</li>
+              </ul>
+            </article>
+
+            <article class="panel red">
+              <h3>Blokované</h3>
+              <ul>
+                <li><strong>Identita balíka:</strong> zladená 12. 12. 2026 na <code>com.vorkei.bleskovafaktura</code> (zdroj, verifikátor, CI, <code>release.sh</code>). Zostáva commit do <code>main</code> a potvrdenie v Play Console; bez toho AAB nemožno nahrať.</li>
+                <li><strong>Podpis:</strong> starý CI fingerprint bol odstránený; release ostáva zablokovaný bez potvrdenia vlastníka a Play App Signing odtlačkov.</li>
+                <li><strong>Firebase:</strong> <code>com.vorkei</code> nemá Android OAuth klienta, konfigurácie nie sú jednotné (2 801 B vs 2 001 B).</li>
+                <li><strong>Rozpočet 0 €:</strong> cloudová AI, Functions a produkčné nákupy nie sú povolené.</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="note"><strong>Testovacia základňa — merané 13. 12. 2026 (per-class beh):</strong> v každom snapshotе je <strong>27 testovacích tried a 245 testovacích behov</strong> (Robolectric triedy sa spúšťajú na SDK 24 aj 36, preto je behov viac než <code>@Test</code> metód). Per-class beh: <strong>26 tried, 243 behov, 234 PASS, 9 FAIL</strong> — všetkých 9 zlyhaní je <code>InvoiceRepositoryRuleTest</code> bez Firestore/Auth emulátora. S emulátormi (<code>firebase emulators:exec --only firestore,auth</code>) tá istá trieda prechádza <strong>9/9 PASS</strong> a <code>FirestoreEmulatorIsolationTest</code> <strong>2/2 PASS</strong>, v oboch snapshotoch. Žiadne assertion zlyhanie v business logike. Plný <code>:app:testDebugUnitTest</code> v jednom behu stále nedobehne: task má v <code>app/build.gradle.kts:145</code> limit 10 minút a s <code>forkEvery = 1</code> na 4 jadrách ho vyčerpá (A: 188 behov dokončených za 11 m 33 s, B: 67 behov za 11 m 56 s, oba ukončené hlásením <em>Timeout has been exceeded</em>). Limit sa v tejto relácii nemenil; je to otvorené rozhodnutie vlastníka.</div>
+
+          <h3 id="testovacie-apk">Testovacie APK (12. 12. 2026)</h3>
+          <p>Dva debug APK postavené z dvoch oddelených snapshotov, každý z vlastného zdroja — nie premenovaná kópia. Nachádzajú sa v <code>~/Plocha/2xverzia/</code> spolu s <code>APK-TEST-MANIFEST.md</code>.</p>
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Parameter</th><th>APK A — primárny</th><th>APK B — legacy porovnávací</th></tr></thead>
+              <tbody>
+                <tr><td>Balík</td><td><code>com.vorkei.bleskovafaktura</code></td><td><code>sk.bizagent.bleskovafaktura</code></td></tr>
+                <tr><td>Zdroj</td><td>worktree <code>kepler/prepare-google-play-launch</code> + lokálne zmeny</td><td><code>main</code> <code>bee999f</code> cez <code>git archive</code></td></tr>
+                <tr><td>versionCode / versionName</td><td><code>2</code> / <code>1.1</code></td><td><code>2</code> / <code>1.1</code></td></tr>
+                <tr><td>minSdk / targetSdk</td><td><code>24</code> / <code>36</code></td><td><code>24</code> / <code>36</code></td></tr>
+                <tr><td>Veľkosť</td><td>70 234 137 B</td><td>70 234 081 B</td></tr>
+                <tr><td>SHA-256</td><td><code>66c22161…0837b6d6</code></td><td><code>dac91df5…bcad4d2f</code></td></tr>
+                <tr><td>Podpis (debug)</td><td>SHA-1 <code>6c521e98…a47518</code></td><td>SHA-1 <code>6c521e98…a47518</code></td></tr>
+                <tr><td><code>apksigner verify</code></td><td><code>Verifies</code>, schéma v2</td><td><code>Verifies</code>, schéma v2</td></tr>
+                <tr><td>16 KB alignment</td><td><code>zipalign -c -P 16</code> → successful</td><td><code>zipalign -c -P 16</code> → successful</td></tr>
+                <tr><td>Build</td><td>BUILD SUCCESSFUL 2 m 24 s</td><td>BUILD SUCCESSFUL 2 m 5 s</td></tr>
+                <tr><td>Google Sign-In</td><td>zlyhá na <code>DEVELOPER_ERROR 10</code> (chýba OAuth klient)</td><td>má 4 OAuth klientov, debug SHA-1 v configu nie je</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Výmaz účtu — čo kód naozaj maže</h3>
+          <p>Statická analýza <code>InvoiceRepository.deleteAccount()</code> (<code>app/src/main/java/com/example/data/InvoiceRepository.kt:668</code>), volaná z <code>InvoiceViewModel.deleteAccount()</code> (<code>InvoiceViewModel.kt:232</code>).</p>
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Krok</th><th>Čo sa maže</th><th>Zdroj</th><th>Poznámka</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Zastavenie cloudovej synchronizácie</td><td><code>stopCloudSync()</code></td><td>pred akýmkoľvek mazaním</td></tr>
+                <tr><td>2</td><td>Archivované fotografie dokladov používateľa</td><td><code>ReceiptImageProcessor.deleteArchivedReceipt</code> (<code>:109</code>)</td><td>súbor sa zmaže len ak jeho rodič je <code>filesDir/receipts</code>; cudzie súbory zostanú</td></tr>
+                <tr><td>3</td><td>Room: doklady a štatistiky používateľa</td><td><code>deleteAllForUser(uid)</code>, <code>deleteUserStats(uid)</code></td><td>viazané na <code>uid</code>, nie na zariadenie</td></tr>
+                <tr><td>4</td><td>Dočasná kamera a staré PDF exporty</td><td><code>clearTempCacheDirectories()</code> (<code>:751</code>)</td><td>len <code>cacheDir</code></td></tr>
+                <tr><td>5</td><td>Firestore <code>users/{uid}/invoices/*</code>, potom <code>users/{uid}</code></td><td><code>deleteAccount</code> (<code>:686-696</code>)</td><td>iba ak je používateľ cloudový a prihlásený; dokumenty sa mažú po jednom</td></tr>
+                <tr><td>6</td><td>Firebase Auth účet</td><td><code>firebaseAuth?.currentUser?.delete()</code> (<code>:701</code>)</td><td>posledný krok; pri chybe zostáva účet aj po zmazaní dát</td></tr>
+                <tr><td>Nemaže sa</td><td><code>billingTokens/{tokenHash}</code> (záznamy o overení nákupov)</td><td><code>functions/src/index.ts:90-94</code></td><td>klient na ne nemá prístup; retencia nie je implementovaná</td></tr>
+                <tr><td>Nemaže sa</td><td>Cloudové úložisko fotografií</td><td>—</td><td>aplikácia <code>FirebaseStorage</code> vôbec nepoužíva, v Firestore je len lokálna cesta</td></tr>
+                <tr><td>Neexistuje</td><td>Serverová funkcia na výmaz</td><td><code>functions/src/index.ts</code> exportuje len <code>verifyPlayPurchase</code> a <code>handlePlayRtdn</code></td><td>žiadosť e-mailom vybavuje človek, nie backend</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><strong>Čiastočné dokončenie:</strong> výmaz nie je transakcia. Ak zlyhá Firestore krok, lokálne dáta sú už preč a účet v Auth zostáva. Ak zlyhá Auth krok, dáta sú preč a účet sa dá znovu prihlásiť do prázdneho stavu. UI to komunikuje textom „Časť údajov už mohla byť odstránená… výmaz zopakujte“; opakované volanie je pre lokálne aj Firestore mazanie idempotentné, nemá však retry slučku ani potvrdenie stavu servera.</p>
+
+          <h3>Čo testy nepokrývajú</h3>
+          <ul>
+            <li><strong>IČO a DIČ:</strong> žiadny test, žiadna validačná funkcia — hodnoty sa ukladajú tak, ako ich používateľ zadá.</li>
+            <li><strong>Číslovanie faktúr a unikátnosť:</strong> žiadny test ani generátor čísla dokladu.</li>
+            <li><strong>Offline režim a obnova synchronizácie:</strong> žiadny test; správanie pri výpadku siete je overené len nepriamo cez chybové stavy rezervácie.</li>
+            <li><strong>DPH:</strong> pokrytá výpočtová časť (<code>SlovakFinanceUtilsTest</code>, <code>InvoiceDetailTaxTest</code>), ale automatické odvodenie sadzby z dokladu nie je implementované ani testované.</li>
+            <li><strong>Čiastočné zlyhania viackrokových operácií:</strong> pokryté pre rezerváciu kreditu a výmaz účtu, nie pre zápis dokladu do Room + Firestore súčasne.</li>
+            <li><strong>Zariadenie:</strong> kamera, Photo Picker, reálne OCR na tlačenom doklade a Google Sign-In nemajú instrumentačný test, ktorý by tu prešiel.</li>
+          </ul>
+
+          <h3>Dôkazy</h3>
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Oblasť</th><th>Príkaz / miesto</th><th>Výsledok</th></tr></thead>
+              <tbody>
+                <tr><td>Git baseline</td><td><code>git rev-parse HEAD</code> = <code>git ls-remote origin refs/heads/main</code></td><td><code>bee999f</code> na oboch stranách</td></tr>
+                <tr><td>Backend testy</td><td><code>cd functions &amp;&amp; pnpm test</code></td><td>14/14 PASS (12. 12. 2026)</td></tr>
+                <tr><td>Unit testy (per class)</td><td><code>./gradlew :app:testDebugUnitTest --tests &lt;trieda&gt;</code></td><td>26 tried / 243 behov: 234 PASS, 9 FAIL (len <code>InvoiceRepositoryRuleTest</code> bez emulátora)</td></tr>
+                <tr><td>Unit testy (emulátory)</td><td><code>firebase emulators:exec --only firestore,auth</code></td><td><code>InvoiceRepositoryRuleTest</code> 9/9 PASS, <code>FirestoreEmulatorIsolationTest</code> 2/2 PASS (A aj B)</td></tr>
+                <tr><td>Plná suite v jednom behu</td><td><code>./gradlew :app:testDebugUnitTest</code></td><td>A: 188 behov / 9 FAIL, 11 m 33 s; B: 67 behov / 5 FAIL / 1 skip, 11 m 56 s — oba ukončené 10-min timeoutom tasku</td></tr>
+                <tr><td>AAB</td><td><code>app/build/outputs/bundle/release/app-release.aab</code></td><td>27 452 777 B, <code>versionCode 2</code></td></tr>
+                <tr><td>Podpis</td><td><code>keytool -printcert -jarfile</code></td><td>Zhoda lokálneho kandidáta; Play registrácia NOT VERIFIED</td></tr>
+                <tr><td>16 KB</td><td><code>zipalign -P 16</code> a <code>readelf PT_LOAD</code></td><td>Samostatné ZIP a ELF kontroly; jeden výsledok nenahrádza druhý</td></tr>
+                <tr><td>Play Store (verejný)</td><td>HTTP 404 pre oba balíky</td><td>Nedokazuje neexistenciu draftu</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="blokery" aria-labelledby="blokery-titul">
+        <div class="frame">
+          <p class="kicker">Register blokérov a chýb</p>
+          <h2 id="blokery-titul">Čo brzdí vydanie</h2>
+          <p class="lead">Štrnásť položiek s dopadom na používateľa, odporúčanou opravou a akceptačným kritériom. Priorita P0 znamená „bez toho sa nevydáva“, P3 „môže počkať na 1.2“.</p>
+
+          <div class="stack two-col">
+            <article class="card blocker">
+              <h3>B1 · Chybová mapa rezervácie kreditu</h3>
+              <dl>
+                <dt>Severity</dt><dd>High</dd>
+                <dt>Súbor</dt><dd><code>data/InvoiceRepository.kt</code>, <code>ui/InvoiceViewModel.kt</code></dd>
+                <dt>Dopad</dt><dd>Používateľ vidí „nemáte kredit“ aj pri výpadku siete alebo rules.</dd>
+                <dt>Oprava</dt><dd>Rozlíšiť <code>InsufficientCredits</code>, sieť a permission chyby; zachovať dôvod pre UI.</dd>
+                <dt>Akceptácia</dt><dd>Test pre každý typ chyby a odlišná hláška v UI.</dd>
+                <dt>Závislosť</dt><dd>žiadna</dd>
+                <dt>Priorita</dt><dd>P1</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B2 · Neprihlasované rezervácie v demo ledgeri</h3>
+              <dl>
+                <dt>Severity</dt><dd>Medium</dd>
+                <dt>Súbor</dt><dd><code>data/InvoiceRepository.kt</code></dd>
+                <dt>Dopad</dt><dd>Po páde procesu môže demo rezervácia zmiznúť alebo sa použiť dvakrát.</dd>
+                <dt>Oprava</dt><dd>Perzistentné ID rezervácie v Room a obnova pri štarte.</dd>
+                <dt>Akceptácia</dt><dd>Test reštartu s otvorenou rezerváciou.</dd>
+                <dt>Závislosť</dt><dd>B4</dd>
+                <dt>Priorita</dt><dd>P2</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B3 · Rollback bez potvrdeného zostatku</h3>
+              <dl>
+                <dt>Severity</dt><dd>High</dd>
+                <dt>Súbor</dt><dd><code>functions/src/verifier.ts</code>, <code>functions/src/index.ts</code></dd>
+                <dt>Dopad</dt><dd>Klientský stav kreditov sa môže rozísť so serverom.</dd>
+                <dt>Oprava</dt><dd>Vrátiť potvrdený zostatok a testovať súbeh dvoch zariadení.</dd>
+                <dt>Akceptácia</dt><dd>Rollback má výsledok a zhodu zostatku v Firestore.</dd>
+                <dt>Závislosť</dt><dd>nasadenie Functions</dd>
+                <dt>Priorita</dt><dd>P1</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B4 · Room a Firestore nie sú distribuovaná transakcia</h3>
+              <dl>
+                <dt>Severity</dt><dd>Medium</dd>
+                <dt>Súbor</dt><dd><code>data/InvoiceRepository.kt</code></dd>
+                <dt>Dopad</dt><dd>Rozdiel lokálneho a cloudového stavu pri výpadku.</dd>
+                <dt>Oprava</dt><dd>Fronta zmien, konfliktná stratégia a reconciliačný test.</dd>
+                <dt>Akceptácia</dt><dd>Test prerušenia v každom kroku synchronizácie.</dd>
+                <dt>Závislosť</dt><dd>B5</dd>
+                <dt>Priorita</dt><dd>P2</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B5 · Obnova synchronizácie nie je overená</h3>
+              <dl>
+                <dt>Severity</dt><dd>Medium</dd>
+                <dt>Súbor</dt><dd><code>data/InvoiceRepository.kt</code>, <code>data/FirestoreErrorHandler.kt</code></dd>
+                <dt>Dopad</dt><dd>Po obnovení spojenia môže chýbať časť dokladov.</dd>
+                <dt>Oprava</dt><dd>Test snapshot listenerov a reconnectu, doplniť retry politiku.</dd>
+                <dt>Akceptácia</dt><dd>Dokumentovaný scenár výpadku s dôkazom obnovy.</dd>
+                <dt>Závislosť</dt><dd>Emulátor + Firestore projekt</dd>
+                <dt>Priorita</dt><dd>P2</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B6 · Odhlásenie nemaže archivované fotografie</h3>
+              <dl>
+                <dt>Severity</dt><dd>Medium</dd>
+                <dt>Súbor</dt><dd><code>data/InvoiceRepository.kt</code>, <code>ui/screens/SettingsScreen.kt</code></dd>
+                <dt>Dopad</dt><dd>Obrázky dokladov zostávajú v úložišti po odhlásení.</dd>
+                <dt>Oprava</dt><dd>Vymazať dočasné a archivované obrázky pri odhlásení.</dd>
+                <dt>Akceptácia</dt><dd>Po odhlásení nezostane žiadny obrázok dokladu.</dd>
+                <dt>Závislosť</dt><dd>B7</dd>
+                <dt>Priorita</dt><dd>P2</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B7 · Výmaz účtu môže byť čiastočný</h3>
+              <dl>
+                <dt>Severity</dt><dd>High</dd>
+                <dt>Súbor</dt><dd><code>data/InvoiceRepository.kt</code>, <code>functions/src/index.ts</code></dd>
+                <dt>Dopad</dt><dd>Pri výpadku siete zostanú dáta, čo je problém pri GDPR aj pri review.</dd>
+                <dt>Oprava</dt><dd>Idempotentné kroky s retry a potvrdením; samostatná stránka výmazu.</dd>
+                <dt>Akceptácia</dt><dd>Prerušený výmaz sa dokončí po obnovení spojenia.</dd>
+                <dt>Závislosť</dt><dd>hosting právnych stránok</dd>
+                <dt>Priorita</dt><dd>P1</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B8 · DPH sa neodvodzuje</h3>
+              <dl>
+                <dt>Severity</dt><dd>Low</dd>
+                <dt>Súbor</dt><dd><code>data/LocalReceiptParser.kt</code></dd>
+                <dt>Dopad</dt><dd>Používateľ musí doplniť 23 % ručne.</dd>
+                <dt>Oprava</dt><dd>Rozpoznanie sadzby s viditeľným návrhom, nie tichým doplnením.</dd>
+                <dt>Akceptácia</dt><dd>Test dokladu s DPH 23 % a s neznámou sadzbou.</dd>
+                <dt>Závislosť</dt><dd>žiadna</dd>
+                <dt>Priorita</dt><dd>P3</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B9 · Neúplná validácia IČO/DIČ</h3>
+              <dl>
+                <dt>Severity</dt><dd>Low</dd>
+                <dt>Súbor</dt><dd><code>data/SlovakFinanceUtils.kt</code></dd>
+                <dt>Dopad</dt><dd>Preklep v IČO prejde bez upozornenia.</dd>
+                <dt>Oprava</dt><dd>Kontrolný súčet IČO a formát DIČ/IČ DPH, upozornenie namiesto blokovania.</dd>
+                <dt>Akceptácia</dt><dd>Testy platných aj neplatných vzorov.</dd>
+                <dt>Závislosť</dt><dd>žiadna</dd>
+                <dt>Priorita</dt><dd>P3</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B10 · Rozdvojený balík</h3>
+              <dl>
+                <dt>Severity</dt><dd>Critical</dd>
+                <dt>Súbor</dt><dd><code>app/build.gradle.kts</code>, <code>functions/src/verifier.ts</code>, <code>.github/workflows/android-ci.yml</code></dd>
+                <dt>Dopad</dt><dd>AAB nemožno bezpečne nahrať a nákupy by server odmietol.</dd>
+                <dt>Oprava</dt><dd>Rozhodnutie vlastníka, potom zladenie všetkých vrstiev na jeden balík.</dd>
+                <dt>Akceptácia</dt><dd><code>git grep</code> bez nekanonického balíka, backend aj CI na rovnakej hodnote.</dd>
+                <dt>Stav</dt><dd><strong>ROZHODNUTÉ 12. 12. 2026:</strong> primárny balík je <code>com.vorkei.bleskovafaktura</code>. Zdroj, <code>functions/src/verifier.ts</code>, CI, <code>release.sh</code> a dokumentácia sú zladené v pracovnom strome. Ostáva commit do <code>main</code> (vlastník ho neschválil) a potvrdenie identity v Play Console.</dd>
+                <dt>Závislosť</dt><dd>Play Console identita</dd>
+                <dt>Priorita</dt><dd>P0</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B11 · Nesúlad podpisového fingerprintu</h3>
+              <dl>
+                <dt>Severity</dt><dd>Critical</dd>
+                <dt>Súbor</dt><dd><code>release.sh:11</code>, <code>.github/workflows/android-ci.yml:150</code></dd>
+                <dt>Dopad</dt><dd>CI release gate by zlyhal, lokálny AAB nemá potvrdenú identitu.</dd>
+                <dt>Oprava</dt><dd>Overiť skutočný cert alebo požiadať o reset upload kľúča a konštantu aktualizovať.</dd>
+                <dt>Akceptácia</dt><dd>Fingerprint v CI sa rovná výstupu <code>keytool</code>.</dd>
+                <dt>Závislosť</dt><dd>B10, Play Console</dd>
+                <dt>Priorita</dt><dd>P0</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B12 · Nekonzistentná Firebase konfigurácia</h3>
+              <dl>
+                <dt>Severity</dt><dd>High</dd>
+                <dt>Súbor</dt><dd><code>google-services.json</code> (3 kópie), <code>functions/src/verifier.ts</code></dd>
+                <dt>Dopad</dt><dd>Google Sign-In padá, App Check a AI nemajú platný klient.</dd>
+                <dt>Oprava</dt><dd>Doplniť odtlačok pre finálny balík, stiahnuť jeden config, nahradiť všetky kópie.</dd>
+                <dt>Akceptácia</dt><dd>Všetky kópie rovnaký SHA-256 a prítomný Android OAuth klient.</dd>
+                <dt>Závislosť</dt><dd>B10</dd>
+                <dt>Priorita</dt><dd>P1</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B13 · Neoverená identita v Play Console</h3>
+              <dl>
+                <dt>Severity</dt><dd>Critical (proces)</dd>
+                <dt>Súbor</dt><dd>Play Console</dd>
+                <dt>Dopad</dt><dd>Nemožno určiť, pod ktorým balíkom appka existuje ani či je potrebný reset kľúča.</dd>
+                <dt>Oprava</dt><dd>Vlastník overí zoznam aplikácií a tracky, výsledok zapíše do dokumentu.</dd>
+                <dt>Akceptácia</dt><dd>Doložená odpoveď: existuje/neexistuje a pod akým balíkom.</dd>
+                <dt>Závislosť</dt><dd>prístup do konzoly</dd>
+                <dt>Priorita</dt><dd>P0</dd>
+              </dl>
+            </article>
+
+            <article class="card blocker">
+              <h3>B14 · Žiadny overený živý nákup ani backend</h3>
+              <dl>
+                <dt>Severity</dt><dd>High</dd>
+                <dt>Súbor</dt><dd><code>functions/</code>, <code>data/PlayBillingManager.kt</code></dd>
+                <dt>Dopad</dt><dd>Monetizácia je implementovaná, ale nie je doložená v praxi.</dd>
+                <dt>Oprava</dt><dd>Licenční testeri, test purchase, refund, RTDN; až potom zapnúť predaj.</dd>
+                <dt>Akceptácia</dt><dd>E2E dôkaz nákup → overenie → pripísanie → refund.</dd>
+                <dt>Závislosť</dt><dd>rozpočet, nasadenie, Play produkty</dd>
+                <dt>Priorita</dt><dd>P1</dd>
+              </dl>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="kroky" aria-labelledby="kroky-titul">
+        <div class="frame">
+          <p class="kicker">Štyri uzly na ceste k review</p>
+          <h2 id="kroky-titul">Od rozhodnutia k testu</h2>
+          <p class="lead">Poradie je zámerne odblokovacie: bez rozhodnutia o balíku nemá zmysel podpisovať, bez podpisu nahrávať a bez nahrávky testovať.</p>
+
+          <div class="progress" id="progress-wrap" hidden>
+            <progress id="progress" max="8" value="0" aria-label="Splnené kroky"></progress>
+            <span id="progress-label" aria-live="polite"></span>
+          </div>
+
+          <ol class="timeline">
+            <li>
+              <article class="card">
+                <p class="date">Krok 1 · vlastník</p>
+                <h3>Potvrdiť balík v Play Console (rozhodnutie už padlo)</h3>
+                <ul>
+                  <li>Rozhodnuté 12. 12. 2026: primárny balík je <code>com.vorkei.bleskovafaktura</code>; <code>sk.bizagent…</code> je len porovnávací build.</li>
+                  <li>Otvoriť Play Console a zistiť, či aplikácia pre <code>com.vorkei…</code> existuje, alebo sa zakladá nová; pri kolízii s <code>sk.bizagent…</code> rozhodnúť, ktorý list zostane.</li>
+                  <li>Ak nová aplikácia: rezervovať názov, nastaviť Play App Signing a upload kľúč.</li>
+                  <li>Výsledok zapísať do tohto dokumentu aj do <code>docs/release/</code> ako dôkaz.</li>
+                </ul>
+                <p class="refs">Verejný Play Store je pri drafte a internom teste vždy 404, preto sa z neho identita určiť nedá.</p>
+                <label class="task"><input type="checkbox" data-task="identity"><span>Identita balíka v Play Console je potvrdená a zapísaná.</span></label>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Krok 2 · release inžinier</p>
+                <h3>Zjednotiť podpis, Firebase a CI</h3>
+                <ul>
+                  <li>Podľa rozhodnutia buď overiť pôvodný kľúč, alebo požiadať o reset upload kľúča a zaregistrovať nový.</li>
+                  <li>Doplniť SHA-1 pre finálny balík vo Firebase, stiahnuť jeden <code>google-services.json</code> a nahradiť všetky kópie.</li>
+                  <li>Použiť <code>scripts/release-signing-config.sh</code> ako jediný zdroj fingerprintov; hodnoty schváliť až po Play Console overení.</li>
+                  <li>Doplniť CI secrety: <code>UPLOAD_KEYSTORE_BASE64</code>, <code>STORE_PASSWORD</code>, <code>KEY_PASSWORD</code>, <code>GOOGLE_SERVICES_JSON</code>.</li>
+                </ul>
+                <label class="task"><input type="checkbox" data-task="signing"><span>Fingerprint v CI sa rovná certifikátu v keystore.</span></label>
+                <label class="task"><input type="checkbox" data-task="firebase"><span>Firebase config obsahuje finálny balík a správny odtlačok.</span></label>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Krok 3 · QA</p>
+                <h3>Zostaviť AAB a prejsť zariadenie</h3>
+                <ul>
+                  <li>Prebuild <code>:app:bundleRelease</code>, overiť podpis, <code>versionCode</code>, manifest a 16 KB alignment.</li>
+                  <li>Nainštalovať na fyzické zariadenie: kamera, import, lokálne OCR offline, uloženie, PDF, výmaz.</li>
+                  <li>Zopakovať Google Sign-In po oprave konfigurácie a zapísať, čo prešlo.</li>
+                </ul>
+                <label class="task"><input type="checkbox" data-task="artifact"><span>AAB je podpísaný správnym kľúčom a overený.</span></label>
+                <label class="task"><input type="checkbox" data-task="device"><span>Kritické scenáre prešli na reálnom zariadení.</span></label>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Krok 4 · Play</p>
+                <h3>Interný test, uzavretý test, review</h3>
+                <ul>
+                  <li>Nahrať AAB do interného testu a overiť čistú inštaláciu z Play.</li>
+                  <li>Doplniť kartu, Data safety, App content, App access a právne URL.</li>
+                  <li>Ak je účet osobný a založený po 13. 11. 2023, uzavretý test vyžaduje aspoň 12 testerov súvisle 14 dní; interný test sa do toho nepočíta.</li>
+                  <li>Požiadať o produkčný prístup až po zelenom uzavretom teste.</li>
+                </ul>
+                <label class="task"><input type="checkbox" data-task="store"><span>Karta a App content sú vyplnené a overené.</span></label>
+                <label class="task"><input type="checkbox" data-task="testing"><span>Uzavretý test prešiel s potrebným počtom testerov.</span></label>
+                <label class="task"><input type="checkbox" data-task="production"><span>Produkčný prístup je schválený.</span></label>
+              </article>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="chapter" id="roadmap" aria-labelledby="roadmap-titul">
+        <div class="frame">
+          <p class="kicker">Realistický plán</p>
+          <h2 id="roadmap-titul">Roadmapa</h2>
+          <p class="lead">Každá fáza má vstupnú podmienku. Bez dôkazu z predchádzajúcej fázy sa do ďalšej neprechádza a nič z budúcich fáz sa nevykazuje ako hotové.</p>
+
+          <ol class="timeline">
+            <li>
+              <article class="card">
+                <p class="date">Fáza 1 · Základy vydania</p>
+                <h3>Identita, podpis, Firebase, CI</h3>
+                <ul>
+                  <li>Potvrdiť balík v Play Console a zladiť repo, backend a CI.</li>
+                  <li>Vyriešiť podpisovú identitu a fingerprint.</li>
+                  <li>Zjednotiť Firebase konfiguráciu a OAuth pre finálny balík.</li>
+                  <li>Zostaviť správny signed AAB a prejsť reálne zariadenie.</li>
+                </ul>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Fáza 2 · Google Play</p>
+                <h3>Karta, právne stránky, testy</h3>
+                <ul>
+                  <li>Karta: názov, popisy, 5 snímok, ikona, feature graphic.</li>
+                  <li>Právne: hostované zásady súkromia, výmaz účtu, kontakt.</li>
+                  <li>Data safety, App content, App access, content rating.</li>
+                  <li>Interný test → uzavretý test → produkčný prístup.</li>
+                </ul>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Fáza 3 · Stabilita</p>
+                <h3>Prevádzka a dôkazy z reálneho používania</h3>
+                <ul>
+                  <li>Crash reporting a monitoring.</li>
+                  <li>Obnova synchronizácie a spoľahlivý výmaz účtu.</li>
+                  <li>Testy nákupov, refundov a obnovy predplatného.</li>
+                  <li>Presnosť OCR a prístupnosť (TalkBack, veľké písmo, kontrast).</li>
+                </ul>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Fáza 4 · Produkt 1.2</p>
+                <h3>Lepší produkt, nie nový balík</h3>
+                <ul>
+                  <li>Presnejšia extrakcia polí a rozpoznanie dodávateľa.</li>
+                  <li>Vylepšené finančné súhrny a hľadanie v dokladoch.</li>
+                  <li>Dávkový import viacerých dokladov.</li>
+                  <li>Kvalitnejšie PDF reporty pre účtovníka.</li>
+                </ul>
+              </article>
+            </li>
+            <li>
+              <article class="card">
+                <p class="date">Fáza 5 · Budúce rozšírenia</p>
+                <h3>FUTURE / NOT IMPLEMENTED</h3>
+                <ul>
+                  <li>Import bankových výpisov a automatické párovanie platieb — neimplementované.</li>
+                  <li>Integrácie Pohoda a Money S3 — neimplementované.</li>
+                  <li>Dávkové spracovanie a ďalšie účtovnícke systémy — neimplementované.</li>
+                  <li>Tablet a foldable optimalizácia — neimplementovaná.</li>
+                  <li>Plná e-fakturačná integrácia (Peppol) — neimplementovaná, existuje len ukážka XML.</li>
+                </ul>
+                <p class="refs">Tieto položky nie sú sľub ani záväzok termínu. Sú zoznamom toho, čo by produkt mohol mať, keď budú stáť základy.</p>
+              </article>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="chapter" id="pozadavky" aria-labelledby="pozadavky-titul">
+        <div class="frame">
+          <p class="kicker">Overené 12. 12. 2026</p>
+          <h2 id="pozadavky-titul">Aktuálne požiadavky Google Play</h2>
+          <p class="lead">Všeobecné pravidlá sú overené proti oficiálnej dokumentácii dnes. Údaje špecifické pre účet (typ, verifikácia, merchant, trader) sa bez prihlásenia overiť nedajú a sú preto NOT VERIFIED.</p>
+
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Požiadavka</th><th>Stav projektu</th><th>Zdroj</th><th>Stav</th></tr></thead>
+              <tbody>
+                <tr><td>Cieľová API úroveň: nové appky a aktualizácie musia cieliť Android 16 (API 36)</td><td><code>targetSdk 36</code> v kóde aj v AAB</td><td><a href="https://developer.android.com/google/play/requirements/target-sdk">developer.android.com</a></td><td><span class="badge impl">PASS</span></td></tr>
+                <tr><td>16 KB pamäťové stránky pre appky cieliace na Android 15+ na 64-bit zariadeniach</td><td><code>zipalign -c -P 16</code> na universal APK prešiel; runtime na 16 KB zariadení neoverený</td><td><a href="https://developer.android.com/guide/practices/page-sizes">developer.android.com</a></td><td><span class="badge local">PASS lokálne</span></td></tr>
+                <tr><td>Uzavretý test: pri novom osobnom účte aspoň 12 testerov súvisle 14 dní pred produkčným prístupom</td><td>typ a dátum založenia účtu neoverené; testy nezačali</td><td><a href="https://support.google.com/googleplay/android-developer/answer/14151465">support.google.com</a></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>Play App Signing pre nové aplikácie</td><td>distribučný certifikát Google neznámy, upload identita nepotvrdená</td><td><a href="https://support.google.com/googleplay/android-developer/answer/9842756">support.google.com</a></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>Data safety formulár podľa skutočných tokov dát</td><td>návrh existuje, vyplnenie neoverené</td><td><a href="https://support.google.com/googleplay/android-developer/answer/10787469">support.google.com</a></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>Výmaz účtu: možnosť v appke aj verejná webová stránka</td><td>živé na GitHub Pages: <a href="https://youh4ck3dme.github.io/BLESKFAKTURA/account-deletion.html">account-deletion.html</a> (HTTP 200, 12. 12.)</td><td><a href="https://support.google.com/googleplay/android-developer/answer/13327111">support.google.com</a></td><td><span class="badge block">BLOCKED</span></td></tr>
+                <tr><td>Karta aplikácie: názov do 30, krátky popis do 80, úplný do 4 000 znakov, aspoň 2 snímky</td><td>texty pripravené, snímky chýbajú</td><td><a href="https://support.google.com/googleplay/android-developer/answer/9859152">support.google.com</a></td><td><span class="badge nv">PARTIAL</span></td></tr>
+                <tr><td>Deklarácia finančných funkcií v App content</td><td>nevyplnené; konkrétny help článok sa dnes nepodarilo overiť (404)</td><td>Play Console → App content</td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>Trader status pri predaji digitálneho obsahu</td><td>nevyplnené, obchodný model nie je potvrdený</td><td><a href="https://support.google.com/googleplay/android-developer/answer/17594752">support.google.com</a></td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+                <tr><td>Organizácia a D‑U‑N‑S pri firemnom účte</td><td>podľa vlastníka D‑U‑N‑S 495988697 a ID organizácie 68265553; v konzole neoverené</td><td>Play Console → Account details</td><td><span class="badge nv">NOT VERIFIED</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="note">Všeobecné pravidlá sú overené dnes proti uvedeným URL. Nič z toho nie je prísľub dátumu publikovania: review ani produkčný prístup nezávisia od projektu.</div>
+        </div>
+      </section>
+
+      <section class="chapter" id="podklady" aria-labelledby="podklady-titul">
+        <div class="frame">
+          <p class="kicker">Texty, grafika, právne stránky</p>
+          <h2 id="podklady-titul">Podklady pre Play Console</h2>
+          <p class="lead">Hotové texty a grafika sa dajú skontrolovať súbežne s riešením identity a podpisu.</p>
+
+          <div class="materials">
+            <details open>
+              <summary>Karta aplikácie · slovenčina</summary>
+              <div class="detail">
+                <div class="field"><strong>Názov · max. 30 znakov</strong>Blesková Faktúra</div>
+                <div class="field"><strong>Krátky popis · max. 80 znakov</strong>Odfotíte doklad, skontrolujete údaje a máte prehľad výdavkov</div>
+                <div class="field">
+                  <strong>Úplný popis · max. 4 000 znakov</strong>
+                  <p>Blesková Faktúra je mobilná evidencia dokladov a výdavkov pre slovenských živnostníkov. Doklad odfotíte alebo vyberiete z galérie, aplikácia ho prečíta a vy skontrolujete údaje pred uložením.</p>
+                  <p>Lokálne rozpoznanie textu funguje bez pripojenia a bez spotreby kreditov. Cloudová AI extrakcia je dostupná po prihlásení a spotrebúva kredit.</p>
+                  <p>Uložené doklady si prehliadnete v prehľade: súčty za obdobie, nezaplatené faktúry, kategórie a hľadanie. Prehľad za zvolené obdobie vyexportujete do PDF a zdieľate s účtovníkom.</p>
+                  <p>Aplikácia nenahrádza účtovníctvo ani daňové poradenstvo. Sumy a DPH si pred podaním skontrolujte.</p>
+                </div>
+                <p class="refs">Kontakt pre používateľov: support@vorkei.com. Pri platených funkciách uviesť, ktoré časti vyžadujú kredity alebo predplatné.</p>
+              </div>
+            </details>
+
+            <details open>
+              <summary>Grafika a snímky</summary>
+              <div class="detail">
+                <div class="artwork">
+                  <a href="play-store/app-icon.png" download target="_blank" rel="noopener"><img src="play-store/app-icon.png" width="44" height="44" alt=""><span>Ikona PNG <small>512 × 512</small></span></a>
+                  <a href="play-store/feature-graphic.png" download target="_blank" rel="noopener"><img src="play-store/feature-graphic.png" width="44" height="44" alt=""><span>Hlavná grafika PNG <small>1 024 × 500</small></span></a>
+                </div>
+                <p>Chýba päť snímok 1 080 × 1 920 z reálneho Androidu. Plánované titulky:</p>
+                <ol class="shot-list">
+                  <li><strong>Výdavky na jednom mieste</strong> · prehľad s uloženými dokladmi.</li>
+                  <li><strong>Odfotíte alebo vyberiete doklad</strong> · skener s fiktívnou účtenkou.</li>
+                  <li><strong>Skontrolujete načítané údaje</strong> · formulár s dátumom, sumou a DPH.</li>
+                  <li><strong>Vrátite sa k dokladu</strong> · detail alebo zoznam.</li>
+                  <li><strong>Zdieľate prehľad ako PDF</strong> · otvorený výkaz.</li>
+                </ol>
+                <p class="refs">Snímky musia zodpovedať realite, žiadne mockupy. Play vyžaduje aspoň dve.</p>
+              </div>
+            </details>
+
+            <details>
+              <summary>Fiktívny doklad a testovací postup</summary>
+              <div class="detail">
+                <a class="download" href="play-store/demo-doklad.png" download target="_blank" rel="noopener">Cvičný doklad PNG <span aria-hidden="true">↓</span></a>
+                <ol class="qa-list">
+                  <li>Skopírovať doklad do zariadenia a otvoriť lokálne demo. Vyskúšať aj kameru.</li>
+                  <li>Importovať obrázok a spustiť lokálne OCR offline. Skontrolovať <strong>Demo Papier s. r. o. · 2. 12. 2026 · 123,00 €</strong> a doplniť DPH 23 %.</li>
+                  <li>Uložiť, reštartovať aplikáciu, nájsť doklad a zdieľať PDF. Zopakovať bez siete.</li>
+                  <li>Pri Play builde overiť prihlásenie, cloudový tok, výmaz a správanie pri výpadku.</li>
+                </ol>
+              </div>
+            </details>
+
+            <details>
+              <summary>Právne stránky a služby</summary>
+              <div class="detail">
+                <p><a href="https://youh4ck3dme.github.io/BLESKFAKTURA/">Rozcestník (živé)</a> · <a href="https://youh4ck3dme.github.io/BLESKFAKTURA/privacy-policy.html">Zásady súkromia (živé)</a> · <a href="https://youh4ck3dme.github.io/BLESKFAKTURA/account-deletion.html">Výmaz účtu (živé)</a> · <a href="play-console-declarations.md">Návrh App content</a></p>
+                <p>Hosting: GitHub Pages z priečinka <code>docs/</code> na vetve <code>main</code>, HTTPS vynútené. Adresa zásad je nastavená v <code>app/src/main/res/values/strings.xml</code> ako <code>privacy_policy_url</code>, takže odkaz v nastaveniach aplikácie je aktívny a test overuje reálny <code>ACTION_VIEW</code> intent.</p>
+                <p><strong>Otvorené:</strong> právne texty sú technický návrh. Položky <em>OWNER INPUT REQUIRED</em> — identita prevádzkovateľa, sídlo, IČO/DIČ, dátum účinnosti, právne základy a retenčné lehoty — musí doplniť vlastník. Stránky sa publikujú len po commite do <code>main</code>; lokálne úpravy v pracovnom strome nie sú na webe.</p>
+                <p class="refs">Pre Firebase overiť vlastníka projektu, OAuth, Firestore Rules, App Check a kvóty. Cloudová AI v EHP vyžaduje platený Cloud Billing.</p>
+              </div>
+            </details>
+
+            <details>
+              <summary>Pokyny pre recenzenta · pracovný text</summary>
+              <div class="detail">
+                <p lang="en">Open the app and sign in with the test account provided in Play Console. Open the scanner, import the sample receipt and run on-device OCR. Review the detected fields, save the document, open it from the dashboard and export the PDF summary. To test deletion, use Settings → Delete account with a disposable test account.</p>
+                <p class="refs">Doplniť presné kroky a dostupnosť vzorového dokladu podľa finálneho release. <a href="https://support.google.com/googleplay/android-developer/answer/15748846">Požiadavky na prístup</a></p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="prompty" aria-labelledby="prompty-titul">
+        <div class="frame">
+          <p class="kicker">Šesť samostatných zadaní</p>
+          <h2 id="prompty-titul">Master prompty</h2>
+          <p class="lead">Každý prompt je samostatný, obsahuje presné cesty, aktuálny stav, hranice, akceptáciu a požiadavku na dôkaz. Poradie je odblokovacie: prvý rieši identitu a podpis, posledný produkt.</p>
+
+          <div class="materials">
+            <details class="prompt">
+              <summary>1 · Release podpis a podpísaný AAB</summary>
+              <div class="detail">
+                <button class="copy" type="button" data-copy="p1">Kopírovať prompt</button>
+                <pre id="p1">SI principal Android release inženýr pre Bleskovú Faktúru (com.vorkei.bleskovafaktura).
+
+PRAVIDLÁ
+- Bez výslovného súhlasu Erika: žiadny deploy, commit, push, merge, upload do Play, zmena kľúčov.
+- Heslá a kľúče nikdy nečítaj ani nevypisuj. Signing build spúšťa Erik vo vlastnom termináli.
+- Stav úloh zapisuj iba do MASTER_RELEASE_BACKLOG.md a iba s dôkazom; inak NOT VERIFIED.
+
+KONTEXT (17. 12. 2026)
+- Worktree: /home/vorkei/kepler/worktrees/BLESKFAKTURA-prepare-google-play-launch-e6d46f02, vetva kepler/prepare-google-play-launch (166658d, pushnutá). Merge do main NIE JE schválený.
+- Build: JAVA_HOME=/home/vorkei/android-studio-install/jbr, Gradle 9.3.1.
+- versionCode 2 / versionName 1.1, targetSdk 36. Legacy balík sa nerieši.
+- Kód obsahuje C1 (Worker URL ako predvolený backend), B-09 (SUBSCRIPTIONS_ENABLED=false) a C4 (výmaz účtu s kontrolou čerstvého prihlásenia). Testy 273/273 pod emulátorom.
+- Existujúci app/build/outputs/bundle/release/app-release.aab je z 12. 12. 2026 a je ZASTARANÝ (bez C1, B-09, C4). Nikdy ho nenahrávaj.
+- Upload kľúč: ~/.secrets/apk/bleskovafaktura-upload.jks, alias upload. Kandidátsky SHA-256 certifikátu je v scripts/release-signing-config.sh; UPLOAD_CERT_APPROVED je false.
+- Play účet je nový (support@vorkei.com, organizácia). Aplikácia v ňom ešte nemusí existovať, preto Play zatiaľ nemá upload certifikát na porovnanie; prvý upload ho nastaví.
+
+CIEĽ
+Podpísaný AAB z aktuálneho kódu s doloženým fingerprintom a dôkazmi C1, B-09.
+
+HRANICE
+- Nemeň applicationId, nevytváraj nový kľúč, nemeň existujúce certifikáty.
+- UPLOAD_CERT_APPROVED nastav na true až po výslovnom súhlase Erika (brána G4).
+
+KROKY
+1. CLAUDE: git status, HEAD, potvrď že AAB v build/ je starší ako HEAD.
+2. CLAUDE: ./release.sh --audit a --test (bez signingu); výsledky do RELEASE_REPORT.md.
+3. ERIK: rozhodne G4 (lokálny upload kľúč je upload kľúč pre novú aplikáciu).
+4. CLAUDE: po súhlase nastaví UPLOAD_CERT_APPROVED="true" a pripraví presné príkazy.
+5. ERIK: vo vlastnom termináli exportuje KEYSTORE_PATH, STORE_PASSWORD, KEY_PASSWORD (heslá nezadáva do chatu) a spustí ./release.sh --build.
+6. CLAUDE: prečíta build/release-report.md; overí podpis (keytool -printcert -jarfile), SHA-256 AAB, scripts/check-16kb.sh, BuildConfig (BACKEND_BASE_URL = Worker, SUBSCRIPTIONS_ENABLED = false) a zlúčený manifest.
+7. CLAUDE: zapíše B-06, B-07, C1, B-09, D-01 až D-03 s dôkazmi.
+8. Po prvom uploade (Erik): SHA-1/SHA-256 App signing certifikátu do PLAY_APP_SIGNING_CERT_* a APPROVED (B-08).
+
+TESTOVANIE
+- release.sh --audit a --test exit 0.
+- CI release gate zlyhá pri nesprávnom fingerprinte, neprejde ticho.
+
+AKCEPTÁCIA
+- AAB podpísaný upload certifikátom, report Verification PASS, 16 KB gate PASS.
+
+DÔKAZ
+- Príkazy, výstupy, SHA-256 AAB a certifikátu, zoznam zmenených súborov.</pre>
+              </div>
+            </details>
+            <details class="prompt">
+              <summary>2 · Firebase, prihlásenie a App Check</summary>
+              <div class="detail">
+                <button class="copy" type="button" data-copy="p2">Kopírovať prompt</button>
+                <pre id="p2">SI Firebase security inženýr pre projekt gen-lang-client-0115180408 (plán Spark).
+
+PRAVIDLÁ
+- Žiadny zápis do produkčného Firebase, deploy ani platená služba bez súhlasu Erika.
+- Nevypisuj google-services.json, tokeny, App Check debug tokeny ani service account kľúče.
+- Zmeny v Firebase Console robí Erik; Claude pripravuje hodnoty a overuje.
+
+KONTEXT (17. 12. 2026)
+- Backend je Cloudflare Worker (/claimStarterCredits, /verifyPlayPurchase, /rtdn). Firebase Functions nie sú nasadené a nie sú závislosťou buildu.
+- Firestore rules sú nasadené (16. 12. 2026) a zodpovedajú repozitáru. Starter bonus a re-registrácia bez druhého bonusu (10b) sú overené.
+- app/google-services.json pre com.vorkei.bleskovafaktura má dnes 2 Android OAuth klientov a 1 web klienta. Ktoré odtlačky pokrývajú, je NOT VERIFIED.
+- Po nahratí do Play podpisuje distribuované APK kľúč Google (Play App Signing). Jeho SHA-1 a SHA-256 nie sú v Firebase, kým ich Erik nepridá. Bez SHA-1 zlyhá Google Sign-In z Play buildu (DEVELOPER_ERROR).
+- App Check: Worker kontroluje token sám; Enforce pre Firestore a Auth nezapínať.
+- Debug token App Check zverejnený v chate 16. 12. sa musí po testoch zmazať (F-07).
+
+CIEĽ
+Funkčné prihlásenie a App Check z buildu nainštalovaného z Play (T-04), bez debug tokenu.
+
+HRANICE
+- Nemeň applicationId. Nezapínaj Enforce.
+
+KROKY
+1. CLAUDE: bez výpisu hodnôt over počet OAuth klientov v google-services.json a že release nemá debug provider.
+2. ERIK (po prvom uploade): Play Console, App integrity, skopíruje SHA-1 a SHA-256 App signing certifikátu.
+3. ERIK: Firebase Console, Project settings, Android app, Add fingerprint: SHA-1 a SHA-256 App signing certifikátu a SHA-1 a SHA-256 upload certifikátu.
+4. ERIK: App Check, registrovať Play Integrity so SHA-256 App signing certifikátu; v Play Console prepojiť Play Integrity API s projektom (C3).
+5. ERIK: stiahne nový google-services.json do app/ (necommitovať); CLAUDE over počty klientov.
+6. SPOLOČNE: T-04 smoke z Play: nový Google účet, profil, bonus 10 kreditov, Worker log claimStarterCredits granted.
+7. ERIK: zmaže nepotrebné debug tokeny (F-07) a potvrdí plán Spark (F-08).
+
+TESTOVANIE
+- firestore.test.js proti emulátoru (16/16).
+- wrangler tail pri T-04 bez 401 App Check.
+
+AKCEPTÁCIA
+- Prihlásenie a bonus z Play buildu fungujú; App Check bez debug fallbacku.
+
+DÔKAZ
+- Počty klientov, screenshoty Console, log Workera bez tokenov.</pre>
+              </div>
+            </details>
+            <details class="prompt">
+              <summary>3 · Play Console a publikovanie</summary>
+              <div class="detail">
+                <button class="copy" type="button" data-copy="p3">Kopírovať prompt</button>
+                <pre id="p3">SI Google Play release manažér pre Bleskovú Faktúru.
+
+PRAVIDLÁ
+- Claude NIKDY neklikne v Play Console Save, Submit, Send for review, Publish, Accept ani nezadáva heslá, bankové či daňové údaje. Klikanie robí Erik podľa PLAY_CONSOLE_RUNBOOK.md.
+- Claude pripraví hodnoty, texty a dôkazný zoznam; po každom kroku Erika overí výsledok (curl, API probe, screenshot).
+- Bez výslovného súhlasu Erika: žiadny commit, push, merge, publikovanie. Žiadne prihlasovacie údaje testerov do repozitára.
+- Nevymýšľaj firemné údaje ani URL; nepotvrdené označ OWNER INPUT REQUIRED alebo NOT VERIFIED.
+
+KONTEXT (17. 12. 2026)
+- Play účet: support@vorkei.com, organizácia (slovenská firma), rozhodnutie Erika 17. 12.; pravidlo 12 testerov na 14 dní sa neuplatňuje. Dôkaz (screenshot Account details) chýba (T-01).
+- Prvé vydanie bez predplatného: iba spotrebné kredity blesk_credits_10, _50, _100 (v kóde 1,99, 4,99, 7,99 EUR). blesk_premium_monthly sa v Play Console nezakladá. RTDN mimo rozsahu.
+- Service account bf-worker@gen-lang-client-0115180408.iam.gserviceaccount.com nie je pozvaný do nového účtu (F-03).
+- Podklady v repozitári: docs/play-store/ (ikona 512 x 512 a feature graphic 1024 x 500 majú správne rozmery, obsah neschválený), docs/privacy-policy.html a docs/account-deletion.html (živé, 200, ale ešte návrhy), docs/play-console-declarations.md (zastarané).
+- Zlúčený manifest (build z 12. 12.): INTERNET, CAMERA, ACCESS_NETWORK_STATE, WAKE_LOCK, USE_BIOMETRIC, USE_FINGERPRINT, BILLING, c2dm RECEIVE, READ_GSERVICES; AD_ID nie je. Po novom builde zopakovať.
+- Reklamy v závislostiach nie sú. Fotografie dokladov idú do Firebase AI Logic.
+
+CIEĽ
+Kompletný balík podkladov a ručných krokov tak, aby review nevrátil aplikáciu na doplnenie.
+
+ČASŤ A — CLAUDE pripraví (bez Play Console)
+A1. P-04: docs/play-console-declarations.md prepísať pre release bez predplatného; tabuľka Data safety 1:1 s formulárom (zbierané údaje, účel, povinné/voliteľné, šifrovanie, výmaz), vrátane hash Google identity (starterGrants), nákupov kreditov (billingTokens) a Firebase AI.
+A2. P-02, P-03, P-06, P-09: texty privacy-policy.html, account-deletion.html a dialógu výmazu (spracovatelia Firebase, Cloudflare, Google Play Billing; starterGrants po výmaze; bez slova „návrh“). Údaje prevádzkovateľa (P-01) dodá Erik.
+A3. A-02: dlhý popis do 4 000 znakov bez predplatného, krátky do 80, názov do 30; disclaimer, že nejde o daňové poradenstvo.
+A4. App access (A-04): anglické kroky do 5 minút bez hesla; Content rating, Target audience a Ads odpovede v súlade s Data safety.
+A5. V-01, V-02: overiť rozmery a obsah grafiky; V-03: fiktívne dáta na screenshoty.
+A6. D-06: opraviť zastarané dokumenty (Functions ako backend).
+A7. Pripraviť zoznam dôkazov, ktoré má Erik po každom kroku poslať.
+
+ČASŤ B — ERIK klikne (poradie a hodnoty v PLAY_CONSOLE_RUNBOOK.md)
+Vlna 0 účet: Account details (screenshot), pozvánka service accountu, Payments profile, Trader status, License testers.
+Vlna 1 aplikácia: Create app, Store settings, kontakt.
+Vlna 2 App content: Privacy policy URL, App access, Ads, Content rating, Target audience, Data safety, Financial features, ostatné vyhlásenia.
+Vlna 3 vydanie: Internal testing, upload AAB z prompt 1, App integrity odtlačky.
+Vlna 4 monetizácia: tri jednorazové produkty.
+Vlna 5 listing: screenshoty, grafika, popisy.
+Vlna 6 Go/No-Go a produkcia iba na výslovný súhlas.
+
+ČASŤ C — CLAUDE overí po kroku Erika
+- F-03: read-only probe Play Developer API so service accountom (404 aplikácie = nepozvaný alebo aplikácia chýba).
+- curl živých URL (200, obsah, bez slova „návrh“).
+- Porovnanie odtlačkov a hodnôt zo screenshotov s backlogom.
+- Zápis do MASTER_RELEASE_BACKLOG.md iba s dôkazom.
+
+HRANICE
+- Neposielaj aplikáciu do review ani do produkcie bez súhlasu Erika.
+- Žiadne mockupy screenshotov: iba zo skutočnej release aplikácie z Play.
+- Pred merge do main (G-05) upozorni, že Pages publikuje main:/docs; na main sú dnes iba 2 právne stránky.
+
+TESTOVANIE
+- Každá URL vráti 200 a správny obsah; dĺžky textov overené počtom znakov.
+
+AKCEPTÁCIA
+- Žiadne prázdne povinné pole, každé tvrdenie má zdroj, Dashboard Set up your app bez červených úloh.
+
+DÔKAZ
+- Checklist so screenshotmi Console a dátumom overenia.</pre>
+              </div>
+            </details>
+            <details class="prompt">
+              <summary>4 · Billing: spotrebné kredity cez Worker</summary>
+              <div class="detail">
+                <button class="copy" type="button" data-copy="p4">Kopírovať prompt</button>
+                <pre id="p4">SI Android payments inženýr pre Play Billing 8 v Bleskovej Faktúre.
+
+PRAVIDLÁ
+- Kredity pripisuje výhradne server po overení; klient nikdy.
+- Žiadny produkčný nákup, zápis do produkčného Firestore ani deploy bez súhlasu Erika.
+- Žiadne service account kľúče ani tokeny do repozitára ani do výpisov.
+
+KONTEXT (17. 12. 2026)
+- Rozsah 1. vydania: iba blesk_credits_10, blesk_credits_50, blesk_credits_100 (spotrebné). Predplatné je vypnuté buildom (SUBSCRIPTIONS_ENABLED=false); kód predplatného, functions/ aj Worker /rtdn zostávajú, nič sa nemaže.
+- Backend: Cloudflare Worker /verifyPlayPurchase (kontrola balíka, idempotencia podľa hash tokenu, pripísanie, consume). /rtdn vracia 401, lebo RTDN_SERVICE_ACCOUNT_EMAIL je prázdny.
+- Refundy kreditov rieši ručný postup F-06 (Order management, filter Refunded); F-09 je iba návrh na po vydaní.
+- Produkty v Play Console ešte nie sú vytvorené a service account nie je pozvaný do nového účtu (F-03).
+
+CIEĽ
+E2E dôkaz F-04: nákup, overenie, pripísanie, opakovanie bez dvojitého pripísania, cudzí token zamietnutý.
+
+HRANICE
+- Nemeň applicationId. Reálny nákup iba cez license testera a so súhlasom Erika.
+
+KROKY
+1. ERIK: vytvorí 3 produkty a license testerov (runbook, vlna 4), pozve service account.
+2. CLAUDE: probe Play Developer API (F-03) a porovnanie katalógu s kódom (ID, ceny EUR).
+3. SPOLOČNE: testovací nákup blesk_credits_10 z Internal testing buildu.
+4. CLAUDE: wrangler tail a Firestore (iba čítanie): +10 kreditov raz, záznam billingTokens.
+5. Opakovanie s rovnakým tokenom: bez druhého pripísania; token iného uid: 403.
+6. Ošetri a zdokumentuj chyby: kredit vs sieť vs oprávnenie, PENDING, obnova nákupov.
+7. Zapíš ručný postup refundov do RELEASE_GUIDE.md (F-06).
+
+TESTOVANIE
+- functions/test a Worker testy musia prejsť; emulátor s fake gateways pre PENDING a refund.
+
+AKCEPTÁCIA
+- F-04 a T-07 PASS s dôkazom; ostatné ostáva NOT VERIFIED.
+
+DÔKAZ
+- Matica scenárov s výsledkom, log Workera bez tokenov.</pre>
+              </div>
+            </details>
+            <details class="prompt">
+              <summary>5 · QA a smoke na Play builde</summary>
+              <div class="detail">
+                <button class="copy" type="button" data-copy="p5">Kopírovať prompt</button>
+                <pre id="p5">SI QA lead pre Android aplikáciu Blesková Faktúra.
+
+PRAVIDLÁ
+- Syntetické doklady, žiadne reálne osobné údaje v logoch ani dôkazoch.
+- NOT VERIFIED nikdy neoznačuj ako PASS. Nevypínaj používateľovi sieť; použi vyhradený emulátor.
+
+KONTEXT (17. 12. 2026)
+- Unit testy: 273/273 PASS pod emulátormi Firestore a Auth (8 min 57 s); bez emulátora padá 18 testov (emulátor nie je pripravený).
+- Lint: lintDebug 0 chýb, lintRelease 0 chýb. Kover ani JaCoCo nie sú, pokrytie nie je zmerané.
+- Fyzické zariadenie z auditu 15. 12.: Samsung SM-G950F. Reálne OCR, kamera, Google Sign-In a build z Play nie sú overené.
+- Release smoke je viazaný na Internal testing build (T-02) a prihlásenie z Play (prompt 2).
+
+CIEĽ
+Každý výsledok má dôkaz alebo explicitné NOT VERIFIED; jasný zoznam blokerov vydania.
+
+KROKY
+1. Spusti ./release.sh --test pod emulátormi a zapíš výsledok.
+2. Po T-02: T-04 prihlásenie a bonus, T-05 sken (lokálne OCR a AI, minus 1 kredit), uloženie, export a zdieľanie PDF, T-06 výmaz účtu a nová registrácia (0 kreditov), T-07 nákup (prompt 4).
+3. Doplnkové scenáre: onboarding, galéria, Room perzistencia, výpadok siete, nízky kredit, rotácia, dark mode, veľké písmo, TalkBack.
+4. Zaznamenaj verziu, zariadenie, krok, výsledok, logcat bez FATAL a snímku.
+5. Bug list s reprodukciou a prioritou.
+
+AKCEPTÁCIA
+- Matica s výsledkami, bug list, zoznam blokerov; V-04 screenshoty zo skutočného release.
+
+DÔKAZ
+- Report s dátumom, verziou buildu, zariadením a prílohami.</pre>
+              </div>
+            </details>
+            <details class="prompt">
+              <summary>6 · Produkt 1.2 a účtovnícky workflow</summary>
+              <div class="detail">
+                <button class="copy" type="button" data-copy="p6">Kopírovať prompt</button>
+                <pre id="p6">SI produktový inženýr pre verziu 1.2 Bleskovej Faktúry (po vydaní 1.1).
+
+PRAVIDLÁ
+- Žiadna zmena applicationId ani podpisovej identity, žiadny nový kľúč.
+- Žiadne nové cloudové služby bez rozpočtu a súhlasu; každá oprava má regresný test.
+- Žiadne PII v logoch, žiadne tajomstvá v repozitári.
+
+KONTEXT
+- Lokálny režim (Room a ML Kit OCR) a cloudový režim (Firestore a Firebase AI Logic) musia mať rovnaké správanie.
+- Známe diery: B1 chybová mapa rezervácie, B2 neperzistentné ID rezervácií, B3 rollback bez potvrdenia, B4 netransakčný sync, B5 neoverená obnova, B6 fotky po odhlásení, B7 čiastočný výmaz (čiastočne pokryté C4), B8 neznáma DPH, B9 chýbajúca kontrola IČO a DIČ.
+- Predplatné ostáva vypnuté; jeho zapnutie je samostatné rozhodnutie vlastníka (G1) a vyžaduje RTDN alebo F-09.
+
+CIEĽ
+Stabilná 1.2 s konzistentným offline a cloud tokom a lepším účtovníckym workflow.
+
+KROKY
+1. Zjednoť chyby a hlášky (kredit vs sieť vs pravidlá), doplň retry.
+2. Perzistentné ID rezervácií, obnova po páde, fronta zmien pre Room a Firestore.
+3. Rollback vráti potvrdený zostatok; test súbehu dvoch zariadení.
+4. Úplný výmaz: fotky, cache, Firestore, Storage; test prerušenia v každom kroku.
+5. DPH: rozpoznaj 23 %, neznámu nechaj viditeľnú; validácia IČO a DIČ s upozornením.
+6. Lepšie PDF reporty a hľadanie v dokladoch.
+7. Prístupnosť: prázdne stavy, loading, chyby, kontrast, TalkBack, veľké písmo.
+
+TESTOVANIE
+- Invarianty súčtov a stavov, test výmazu pri prerušení, manuálny prechod na zariadení.
+
+AKCEPTÁCIA
+- Blokéry B1 až B9 uzavreté alebo odložené s dôvodom; dokumentácia a changelog pre 1.2.
+
+DÔKAZ
+- Zoznam zmien, testov a meraní pred a po.</pre>
+              </div>
+            </details>
+          </div>
+          <p class="refs">Rovnaké texty sú aj v <a href="master-prompts.md">master-prompts.md</a> na kopírovanie mimo prehliadača.</p>
+        </div>
+      </section>
+
+      <section class="chapter" id="vydanie" aria-labelledby="vydanie-titul">
+        <div class="frame">
+          <p class="kicker">Záverečné rozhodnutie</p>
+          <h2 id="vydanie-titul">Kedy môžeme von</h2>
+
+          <div class="panel red">
+            <h3>Dnes: NOT RELEASABLE</h3>
+            <p>Projekt nie je pripravený na upload. Blokujú ho dve kritické veci — nerozhodnutá identita balíka a nesúlad podpisového fingerprintu — a na nich závisí Firebase, backend, CI aj Play App Signing. Podpísaný AAB existuje, ale bez rozhodnutia je jeho identita nepotvrdená.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table class="matrix">
+              <thead><tr><th>Oblasť</th><th>Váha</th><th>Skóre</th><th>Vážené</th></tr></thead>
+              <tbody>
+                <tr><td>Identita aplikácie</td><td>20</td><td>2/10</td><td>4,0</td></tr>
+                <tr><td>Podpisová identita</td><td>15</td><td>3/10</td><td>4,5</td></tr>
+                <tr><td>Artefakty</td><td>10</td><td>5/10</td><td>5,0</td></tr>
+                <tr><td>Firebase</td><td>10</td><td>4/10</td><td>4,0</td></tr>
+                <tr><td>Billing a backend</td><td>15</td><td>4/10</td><td>6,0</td></tr>
+                <tr><td>CI</td><td>10</td><td>2/10</td><td>2,0</td></tr>
+                <tr><td>Testy</td><td>10</td><td>5/10</td><td>5,0</td></tr>
+                <tr><td>Play pripravenosť</td><td>10</td><td>2/10</td><td>2,0</td></tr>
+                <tr><td><strong>Celkom</strong></td><td>100</td><td>—</td><td><strong>32,5 / 100</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel gold">
+            <h3>Rozhodnutie o balíku je prijaté — overenie v Play Console chýba</h3>
+            <p><strong>Vlastník 12. 12. 2026 určil primárny balík <code>com.vorkei.bleskovafaktura</code>.</strong> Zdroj, backend verifikátor, CI, <code>release.sh</code> a dokumentácia sú naň zladené. <code>sk.bizagent.bleskovafaktura</code> zostáva len ako porovnávací build z <code>main</code>.</p>
+            <p>Otvorené zostáva: či v Play Console existuje aplikácia pre niektorý z balíkov, aký typ účtu a merchant profil sa použije, či je potrebný reset upload kľúča a či sa <code>com.vorkei…</code> commitne do <code>main</code>. Tieto fakty sa z verejného Play Store určiť nedajú — draft aj interný test vracajú 404.</p>
+          </div>
+
+          <div class="panel">
+            <h3>Podmienky, po ktorých môže nasledovať interný test</h3>
+            <ul>
+              <li>Balík potvrdený a zladený v kóde, backende, CI a dokumentácii.</li>
+              <li>Podpisová identita overená alebo kľúč resetovaný, fingerprint v CI zhodný.</li>
+              <li>Firebase config s Android OAuth klientom pre finálny balík.</li>
+              <li>Signed AAB prebuild s overeným podpisom, verziou a 16 KB alignmentom.</li>
+              <li>Manuálny prechod kritických scenárov na reálnom zariadení.</li>
+            </ul>
+          </div>
+
+          <p class="lead">Stav k <time datetime="2026-12-12">12. 12. 2026</time>. Dokument je dashboard, nie potvrdenie vydania: nič v ňom neznamená, že Google Play appku prijal, schválil alebo že je dostupná používateľom.</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom" aria-label="Kapitoly dokumentu">
+      <div class="frame">
+        <a href="#prehlad" aria-current="location">Prehľad</a>
+        <a href="#produkt">Produkt</a>
+        <a href="#funkcie">Funkcie</a>
+        <a href="#stav">Stav</a>
+        <a href="#blokery">Blokéri</a>
+        <a href="#kroky">Kroky</a>
+        <a href="#roadmap">Roadmapa</a>
+        <a href="#prompty">Prompty</a>
+      </div>
+    </nav>
+  </div>
+  <script>
+    const story = document.getElementById('story');
+    const links = Array.from(document.querySelectorAll('.bottom a'));
+    const chapters = links.map(link => document.querySelector(link.hash));
+    const checks = Array.from(document.querySelectorAll('[data-task]'));
+    const progress = document.getElementById('progress');
+    const progressLabel = document.getElementById('progress-label');
+    const storageKey = 'bleskova-faktura.release-dashboard.2026-12-12';
+
+    function updateChapter() {
+      const threshold = story.getBoundingClientRect().top + Math.min(120, story.clientHeight / 3);
+      let active = 0;
+      chapters.forEach((chapter, index) => {
+        if (chapter && chapter.getBoundingClientRect().top <= threshold) active = index;
+      });
+      links.forEach((link, index) => {
+        if (index === active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+
+    function updateProgress() {
+      const done = checks.filter(check => check.checked).map(check => check.dataset.task);
+      progress.value = done.length;
+      progressLabel.textContent = done.length + ' z ' + checks.length + ' splnených';
+      return done;
+    }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(saved)) checks.forEach(check => { check.checked = saved.includes(check.dataset.task); });
+    } catch {
+      // Checklist funguje aj bez ukladania.
+    }
+
+    story.addEventListener('scroll', updateChapter, { passive: true });
+    window.addEventListener('resize', updateChapter);
+    document.getElementById('progress-wrap').hidden = false;
+    progress.max = checks.length;
+    updateProgress();
+    updateChapter();
+    checks.forEach(check => check.addEventListener('change', () => {
+      const done = updateProgress();
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(done));
+      } catch {
+        // Stav zostane len pre tuto stranku.
+      }
+    }));
+
+    document.querySelectorAll('[data-copy]').forEach(button => {
+      button.addEventListener('click', async () => {
+        const pre = document.getElementById(button.dataset.copy);
+        if (!pre) return;
+        const text = pre.textContent || '';
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          document.execCommand('copy');
+          selection.removeAllRanges();
+        }
+        button.dataset.done = '1';
+        button.textContent = 'Skopírované';
+        setTimeout(() => {
+          button.dataset.done = '0';
+          button.textContent = 'Kopírovať prompt';
+        }, 2000);
+      });
+    });
+  </script>
+</body>
+</html>

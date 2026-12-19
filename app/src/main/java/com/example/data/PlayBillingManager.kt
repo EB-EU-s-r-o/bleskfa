@@ -16,7 +16,6 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.example.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +29,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.Collections
 import java.security.MessageDigest
+
+/** Subscriptions are hidden and never queried or launched unless enabled at build time (gate G1). */
+internal fun isProductOffered(product: BillingProduct, subscriptionsEnabled: Boolean): Boolean =
+    subscriptionsEnabled || product.productType != BillingClient.ProductType.SUBS
+
+internal fun queriedPurchaseTypes(subscriptionsEnabled: Boolean): List<String> =
+    if (subscriptionsEnabled) listOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS)
+    else listOf(BillingClient.ProductType.INAPP)
 
 internal fun playBillingAccountId(uid: String): String =
     MessageDigest.getInstance("SHA-256")
@@ -85,8 +92,7 @@ fun interface BillingPurchaseVerifier {
 }
 
 class FirebaseBillingPurchaseVerifier(
-    private val context: Context,
-    private val region: String = FUNCTIONS_REGION
+    private val context: Context
 ) : BillingPurchaseVerifier {
 
     override suspend fun verifyPurchase(
@@ -111,8 +117,7 @@ class FirebaseBillingPurchaseVerifier(
                 "productId" to productId,
                 "purchaseToken" to purchaseToken
             )
-            val callableResult = FirebaseFunctions.getInstance(region)
-                .getHttpsCallable(CALLABLE_VERIFY_PLAY_PURCHASE)
+            val callableResult = BackendCallables.callable(CALLABLE_VERIFY_PLAY_PURCHASE)
                 .call(payload)
                 .await()
 
@@ -171,7 +176,6 @@ class FirebaseBillingPurchaseVerifier(
 
     private companion object {
         const val TAG = "FirebaseBillingVerifier"
-        const val FUNCTIONS_REGION = "europe-west1"
         const val CALLABLE_VERIFY_PLAY_PURCHASE = "verifyPlayPurchase"
     }
 }
@@ -197,7 +201,8 @@ class PlayBillingManager(
     private val verifier: BillingPurchaseVerifier = FirebaseBillingPurchaseVerifier(context.applicationContext),
     private val billingScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val packageNameProvider: () -> String = { BuildConfig.APPLICATION_ID },
-    enableBillingClient: Boolean = true
+    enableBillingClient: Boolean = true,
+    private val subscriptionsEnabled: Boolean = BuildConfig.SUBSCRIPTIONS_ENABLED
 ) : PurchasesUpdatedListener, BillingGateway {
     private val appContext = context.applicationContext
 
@@ -276,6 +281,10 @@ class PlayBillingManager(
     }
 
     override fun launchPurchase(activity: Activity?, product: BillingProduct) {
+        if (!isProductOffered(product, subscriptionsEnabled)) {
+            _billingState.value = PlayBillingUiState.Error("Predplatné nie je v tejto verzii aplikácie dostupné.")
+            return
+        }
         if (activity == null) {
             _billingState.value = PlayBillingUiState.Error("Nákup vyžaduje aktívne okno aplikácie.")
             return
@@ -496,10 +505,12 @@ class PlayBillingManager(
             BillingClient.ProductType.INAPP,
             BillingProduct.entries.filter { it.productType == BillingClient.ProductType.INAPP }
         )
-        queryByType(
-            BillingClient.ProductType.SUBS,
-            BillingProduct.entries.filter { it.productType == BillingClient.ProductType.SUBS }
-        )
+        if (subscriptionsEnabled) {
+            queryByType(
+                BillingClient.ProductType.SUBS,
+                BillingProduct.entries.filter { it.productType == BillingClient.ProductType.SUBS }
+            )
+        }
     }
 
     private fun queryByType(type: String, items: List<BillingProduct>) {
@@ -540,7 +551,7 @@ class PlayBillingManager(
     private fun queryExistingPurchases() {
         val client = billingClient ?: return
         if (!client.isReady) return
-        listOf(BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS).forEach { type ->
+        queriedPurchaseTypes(subscriptionsEnabled).forEach { type ->
             val params = QueryPurchasesParams.newBuilder().setProductType(type).build()
             client.queryPurchasesAsync(params) { result, purchases ->
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index, follow">
+  <title>Blesková Faktúra — právne a informačné stránky</title>
+  <meta name="description" content="Oficiálne právne a informačné stránky aplikácie Blesková Faktúra: zásady ochrany osobných údajov a vymazanie účtu.">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f5fc;
+      --surface: #ffffff;
+      --ink: #1c1b1f;
+      --muted: #5a5666;
+      --line: #e4def2;
+      --accent: #5a3fa8;
+      --accent-soft: #efe9fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 24px;
+      margin-bottom: 24px;
+    }
+    .kicker {
+      margin: 0 0 8px;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); margin: 0 0 12px; line-height: 1.25; }
+    .lead { margin: 0; color: var(--muted); font-size: 1rem; }
+    h2 { font-size: 1.05rem; margin: 32px 0 12px; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    a.card {
+      display: block;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 120ms ease, transform 120ms ease;
+    }
+    a.card:hover, a.card:focus-visible {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    a.card strong { display: block; font-size: 1.02rem; margin-bottom: 6px; color: var(--accent); }
+    a.card span { color: var(--muted); font-size: 0.92rem; }
+    .facts {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .facts dl { margin: 0; display: grid; gap: 12px; }
+    .facts div { display: grid; gap: 2px; }
+    .facts dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .facts dd { margin: 0; font-size: 0.95rem; }
+    code {
+      background: var(--accent-soft);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.88em;
+    }
+    .note {
+      margin-top: 20px;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 12px 12px 0;
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+    footer { margin-top: 36px; color: var(--muted); font-size: 0.82rem; }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <p class="kicker">Blesková Faktúra</p>
+      <h1>Právne a informačné stránky aplikácie</h1>
+      <p class="lead">
+        Mobilná evidencia dokladov a výdavkov pre slovenských živnostníkov: odfotenie dokladu,
+        rozpoznanie údajov, kontrola, prehľad výdavkov a PDF report.
+      </p>
+    </header>
+
+    <div class="grid">
+      <a class="card" href="./privacy-policy.html">
+        <strong>Zásady ochrany osobných údajov</strong>
+        <span>Aktuálne znenie zásad spracúvania údajov v aplikácii a kontakt pre otázky GDPR.</span>
+      </a>
+      <a class="card" href="./account-deletion.html">
+        <strong>Vymazanie účtu a údajov</strong>
+        <span>Postup vymazania účtu priamo v aplikácii aj žiadosť e-mailom, ak nemáte zariadenie.</span>
+      </a>
+    </div>
+
+    <h2>Identifikácia aplikácie</h2>
+    <div class="facts">
+      <dl>
+        <div>
+          <dt>Produkt</dt>
+          <dd>Blesková Faktúra — evidencia dokladov a výdavkov</dd>
+        </div>
+        <div>
+          <dt>Primárny balík</dt>
+          <dd><code>com.vorkei.bleskovafaktura</code></dd>
+        </div>
+        <div>
+          <dt>Legacy balík (porovnávací build)</dt>
+          <dd><code>sk.bizagent.bleskovafaktura</code></dd>
+        </div>
+        <div>
+          <dt>Kontakt</dt>
+          <dd><a href="mailto:support@vorkei.com">support@vorkei.com</a></dd>
+        </div>
+        <div>
+          <dt>Správca stránok</dt>
+          <dd>GitHub Pages, zdrojový priečinok <code>docs/</code> v repozitári BLESKFAKTURA</dd>
+        </div>
+      </dl>
+    </div>
+
+    <p class="note">
+      Právne texty opisujú implementáciu aplikácie. Položky označené
+      <strong>OWNER INPUT REQUIRED</strong> (identita prevádzkovateľa, sídlo, IČO, dátum účinnosti,
+      retenčné lehoty) musí doplniť a potvrdiť vydavateľ pred zverejnením v Google Play.
+      Tento web nie je právne poradenstvo.
+    </p>
+
+    <footer>
+      <p>
+        Posledná aktualizácia: 12. 12. 2026 ·
+        <a href="./privacy-policy.html">Ochrana osobných údajov</a> ·
+        <a href="./account-deletion.html">Vymazanie účtu</a>
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -270,6 +270,7 @@ class DashboardScreenTest {
         assertFalse(viewModel.shouldAutoLaunchCamera)
 
         composeTestRule.onNodeWithTag("fab_scan_invoice").performClick()
+        composeTestRule.onNodeWithTag("fab_scan_invoice").performClick()
         composeTestRule.waitForIdle()
 
         assertTrue(viewModel.shouldAutoLaunchCamera)
